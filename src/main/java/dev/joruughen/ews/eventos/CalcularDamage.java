@@ -44,9 +44,10 @@ public class CalcularDamage {
         DamageTypeData dataDamage = damagetype != null ? DataLoaderEvent.DAMAGE_TYPES.getData().get(damagetype) : null;
         boolean especial = dataDamage != null && dataDamage.special();
 
-        // Perfil de ataque: damage_types "special" > atacante (con sus reglas por damage type) > damage_types normal
+        // Perfil de ataque: regla del atacante (o de un ítem que lleva equipado) para este damage type > damage_types "special"
+        // > perfil por defecto del atacante > damage_types normal (solo sin atacante)
         PerfilElemental.Resultado ataque;
-        if (atacante != null && !especial) {
+        if (atacante != null && (!especial || PerfilElemental.tieneReglaAtaque(atacante, source))) {
             ataque = PerfilElemental.ataque(atacante, source);
         } else if (dataDamage != null) {
             ataque = PerfilElemental.desdeDamageType(dataDamage, damagetype);

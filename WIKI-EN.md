@@ -66,7 +66,7 @@ Everything goes inside your datapack's `data/ews/`:
 | `entities` | Elemental profile of a mob (vanilla or from any mod) | `modifiers` + optional `damage_types` (sections 4 and 7) |
 | `items` | Elemental attributes an equipped item grants | `modifiers` + optional `damage_types` (sections 4 and 7) |
 | `groups` | Same as `entities`/`items`, but for several ids at once | `ids` + `modifiers` + optional `damage_types` |
-| `damage_types` | Fixed elemental makeup of a `DamageType` (lava, fall, poison…) when **there is no attacker**, or always if `special` | `damage` + `special` (section 6) |
+| `damage_types` | Fixed elemental makeup of a `DamageType` (lava, fall, poison…) when **there is no attacker**, or also with an attacker if `special` (unless the attacker or an item it has equipped has a rule for that damage type) | `damage` + `special` (section 6) |
 
 > **Watch the name**: the `damage_types/` **folder** (section 6) and the `"damage_types"` **field** inside an entity/item file (section 7) are two different things.
 
@@ -117,7 +117,7 @@ Two ways to say who a file applies to:
   - **`value`** *(required)*: a number. Its meaning depends on `operation`.
   - **`slots`** *(optional, only has an effect in `items`, ignored in `entities`)*: list with one or more of `head`, `chest`, `legs`, `feet`, `main`, `off`. If omitted, the modifier applies in whatever slot the item is equipped in. If set, it **only** applies when the item is in that specific slot.
 - **`damage_types`** *(optional)*: rules that change the profile for certain damage types. See section 7. If you leave it out, the mod works exactly as always.
-- **`weapon_mode`** *(optional, entities only, default `"add"`)*: how the mob's attack combines with the weapon it holds. See 4.5.
+- **`weapon_mode`** *(optional, entities only, default `"weapon"`)*: how the mob's attack combines with the weapon it holds. See 4.5.
 
 You don't need to list all 13 elements — anything not in `modifiers` is simply 0.
 
@@ -134,13 +134,13 @@ If an item/entity matches both a `group` and its own file in `items`/`entities`,
 
 ### 4.5 `weapon_mode`: how a mob combines with the weapon in its hand
 
-By default, if a mob has an attack profile and also holds a weapon that grants elements, **they are added**: a wither skeleton with `blood 100` holding a sword with `slash 100` hits for `blood 100 + slash 100` (200% of the hit). `weapon_mode` changes that. It goes in the entity's file (`entities` or `groups`); it's ignored in `items`.
+By default (`"weapon"`), if a mob has an attack profile and also holds a weapon that grants elements, **only the weapon counts**: a zombie with `slash 100` holding a shovel with `strike 100` hits for `strike 100` only. With an empty hand, or an item that grants no elements, it keeps its own profile. `weapon_mode` lets you change that: with `"add"` they are added (a wither skeleton with `blood 100` holding a sword with `slash 100` would hit for `blood 100 + slash 100`, 200% of the hit) and with `"share"` they are split. It goes in the entity's file (`entities` or `groups`); it's ignored in `items`.
 
 | `weapon_mode` | Nothing in hand | Weapon in hand |
 |---|---|---|
-| `"add"` (default) | Mob's profile | Mob's profile + weapon (may exceed 100) |
+| `"add"` | Mob's profile | Mob's profile + weapon (may exceed 100) |
 | `"share"` | Mob's profile | Mob's profile + weapon, and if the total exceeds 100 it's **scaled down proportionally** to 100 |
-| `"weapon"` | Mob's profile | **Weapon only**: the mob's attack is ignored |
+| `"weapon"` (default) | Mob's profile | **Weapon only**: the mob's attack is ignored |
 
 **`share` example: a wither skeleton that is blood, but with a sword is half blood, half slash.**
 `data/ews/entities/minecraft/wither_skeleton.json`:
@@ -158,12 +158,11 @@ By default, if a mob has an attack profile and also holds a weapon that grants e
 ```
 No sword: `blood 100`. With the stone sword: `blood 100 + slash 100 = 200` → scaled to `blood 50 + slash 50`. (In vanilla, wither skeletons **always** spawn with a stone sword.)
 
-**`weapon` example: a zombie that deals slash bare-handed, but with a weapon deals only the weapon's elements.**
+**`weapon` example (it's the default, you don't need to write it): a zombie that deals slash bare-handed, but with a weapon deals only the weapon's elements.**
 `data/ews/entities/minecraft/zombie.json`:
 ```json
 {
-  "modifiers": [ { "attribute": "slash", "value": 100 } ],
-  "weapon_mode": "weapon"
+  "modifiers": [ { "attribute": "slash", "value": 100 } ]
 }
 ```
 Empty hand: `slash 100`. With a shovel granting `strike 100`: only `strike 100` (the zombie's `slash` doesn't count).
@@ -175,9 +174,9 @@ Empty hand: `slash 100`. With a shovel granting `strike 100`: only `strike 100` 
 - **`share` only scales down**: if the total doesn't exceed 100 nothing changes (e.g. mob `blood 30` + weapon `slash 30` = 60 → stays as is, and the remaining 40% is still untyped damage).
 - **`share` with uneven values**: it's proportional to what each side contributes. Mob `blood 100` + weapon `slash 50, fire 50` → `blood 50, slash 25, fire 25`. Mob `blood 100` + weapon `slash 200` → `blood 33.3, slash 66.7`.
 - It only affects **attack**; resistances are unchanged.
-- A `damage_types` rule can have its own `weapon_mode` (section 7.2), which replaces the entity's only for those damage types. E.g. make the zombie use `weapon` only for `mob_attack`.
+- A `damage_types` rule can have its own `weapon_mode` (section 7.2), which replaces the entity's only for those damage types. E.g. make the zombie use `add` only for `mob_attack`.
 - With `keep_bonuses: false` (7.4) the weapon isn't taken into account, so `weapon_mode` has no effect.
-- It works for players too (`entities/minecraft/player.json`): for example, fists `strike 100` with `weapon_mode: "weapon"`, so that with a weapon only the weapon counts.
+- It works for players too (`entities/minecraft/player.json`): for example, fists `strike 100`; with a weapon in hand only the weapon counts (if you want them added, `weapon_mode: "add"`).
 
 ## 5. Basic examples
 
@@ -250,7 +249,7 @@ Files in the **folder** `data/ews/damage_types/<namespace>/<damage_type>.json`. 
 - **`damage`**: object with `"element": value` pairs (the 13 attack names from section 1, without `_resist`). Anything you leave out is 0.
 - **`special`**:
   - `false` or omitted: this profile is used **only when the damage has no living attacker** (lava, falling, poison, fire on the ground…). If there is an attacker, the attacker's profile is used.
-  - `true`: this profile is **always** used for that `DamageType`, completely ignoring the attacker (and its rules).
+  - `true`: this profile is used for that `DamageType` **even if there is an attacker**, ignoring its default profile, weapon and bonuses. **The only exception:** if the attacker has, in its configuration (`entities`/`groups`), a **rule for that damage type** with attack elements (section 7), or it has equipped an **item** whose rule for that damage type grants attack elements (7.5), that rule wins and `special` is not used. This way you can fix a profile for everyone with `special` and let a specific mob, or a specific weapon, override it with its own rule.
 
 The victim's **resistances** apply the same way in both cases (including its per-damage-type rules from section 7).
 
@@ -293,7 +292,7 @@ Each rule (each object inside `"damage_types"`) has:
 | `types` | yes | — | List of damage types the rule applies to. Either an id (`"minecraft:magic"`, or just `"magic"` which assumes `minecraft:`) or a **tag** with `#` (`"#minecraft:is_fire"`). See section 8 to find ids. |
 | `mode` | no | `"replace"` | `"replace"`: the rule **replaces** the default profile. `"add"`: the rule **is added** on top of the default profile. See 7.3. |
 | `keep_bonuses` | no | `true` | Only for mob `entities`/`groups`. `true`: equipment, potion effects and other mods' modifiers still stack on top of the rule. `false`: the rule alone decides. See 7.4. Ignored in `items`. |
-| `weapon_mode` | no | the entity's | Only for `entities`/`groups`. Replaces the entity's `weapon_mode` (4.5) only for these damage types. A rule can have **only** `weapon_mode` and no `modifiers`: then it doesn't change the profile, only how it combines with the weapon. |
+| `weapon_mode` | no | the entity's (`weapon` if it has none) | Only for `entities`/`groups`. Replaces the entity's `weapon_mode` (4.5) only for these damage types. A rule can have **only** `weapon_mode` and no `modifiers`: then it doesn't change the profile, only how it combines with the weapon. |
 | `modifiers` | no | `[]` | Same format as section 4's `modifiers`. You can mix **attack** and **resistance** attributes in the same rule. Only EWS attributes count (the 13 elements and their `_resist`); anything else is ignored with a warning in the log. |
 
 **Attack and resistance in the same rule:** a rule's attack attributes (`fire`, `slash`…) are used when the entity/item **deals** damage of that type; its resistance attributes (`fire_resist`…) when it **receives** it. A rule with only resistances doesn't touch attack, and vice versa.
@@ -339,6 +338,7 @@ In `items` (or item `groups`) rules change **only what that item contributes**, 
 - **Armor**: its resistances are used when its wearer **takes** damage of that type.
 - In item rules all three operations (`addition`, `multiply_base`, `multiply_total`) and `slots` work, just like in section 4. `keep_bonuses` is ignored.
 - `replace` on items: for attack, **all** attack attributes that item granted are removed and the rule's are used instead; for resistances, only the ones the rule names are replaced.
+- An item rule with **attack** elements also beats a `damage_types` file with `special` (section 6), as long as the item is equipped in a slot where the rule applies. The item must be equipped **at the moment of the damage**: a projectile doesn't remember which item it was launched with.
 
 Example — a staff from another mod whose spells are ender, but whose melee hits are strike:
 
@@ -545,12 +545,13 @@ For each hit:
 
 **Attack profile** (where each element's % comes from):
 
-1. If the `damage_types` folder has that damage type with `special: true` → that fixed profile is used.
-2. If there is a living attacker → its profile:
-   1. The entity's rule (`entities`/`groups`) for that damage type, if any (section 7.6). Otherwise its default profile (`modifiers`).
+1. If there is a living attacker and its configuration (`entities`/`groups`) has a **rule for that damage type** with attack elements (section 7.6), or it has equipped an **item** with such a rule (7.5) → its profile with those rules is used (step 3), even if a `special` file exists.
+2. If the `damage_types` folder has that damage type with `special: true` → that fixed profile is used (the attacker is ignored).
+3. If there is a living attacker (with no rule for that damage type) → its profile:
+   1. Its rule for that damage type, if any (section 7.6). Otherwise its default profile (`modifiers`).
    2. Plus equipment, potion effects and other mods' modifiers (unless `keep_bonuses: false`), where each equipped item with a rule for that damage type contributes its rule's values instead of its normal ones.
-   3. `weapon_mode` (4.5; the rule's if it has one, otherwise the entity's): if the main-hand weapon grants elements, `weapon` discards the profile from step 2.1 and `share` scales everything down to 100 if it goes over.
-3. If there is no attacker → profile from the `damage_types` folder (non-`special`). If there's none either, EWS leaves the damage alone.
+   3. `weapon_mode` (4.5; the rule's if it has one, otherwise the entity's): if the main-hand weapon grants elements, `weapon` discards the profile from step 3.1 and `share` scales everything down to 100 if it goes over.
+4. If there is no attacker → profile from the `damage_types` folder (non-`special`). If there's none either, EWS leaves the damage alone. (With an attacker, a non-`special` file is never used.)
 
 **Victim's resistances**: always its profile (the entity's rule for that damage type or, if none, the default) + its equipment (with each piece's rules).
 
@@ -572,7 +573,7 @@ In Jade, without holding the key you see the default damage and the **attack** r
 - You can omit `modifiers`/`damage`/`ids`/`damage_types` if you don't need them.
 - You don't need to declare all 13 elements in each file — anything missing is 0.
 - `slots` and the percentage operations (`multiply_base`/`multiply_total`) **only have an effect on items**; in `entities` (including their rules) they are ignored: mobs only use `addition`.
-- **A mob holding a weapon hits twice as hard as expected**: its profile and the weapon's are being added. Use `weapon_mode: "share"` or `"weapon"` (4.5).
+- **A mob holding a weapon hits twice as hard as expected**: its profile and the weapon's are being added (`weapon_mode: "add"`). Remove that field (the default is `"weapon"`) or use `"share"` (4.5).
 - **If a rule's attack values add up to less than 100**, the rest of the hit is untyped damage (section 2), same as with the default profile.
 - **The rule isn't applied**: with `debug_info = true`, check that the id in `types` is exactly what the chat shows (including the mod's namespace), and that the rule has attributes of the right category (attack for when the mob hits, `_resist` for when it gets hit).
 - **Loading error**: if a JSON is malformed (e.g. `"mode": "sum"` or a rule without `types`), that part is not loaded and the error shows up in `logs/latest.log` (`Error loading <file>: …`). It also warns there if an `attribute` doesn't exist (typo). Always check the log when something has no effect.

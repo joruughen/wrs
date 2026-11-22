@@ -1,0 +1,15 @@
+{
+  "damage_types": [
+    {
+      "types": [
+        "minecraft:player_explosion"
+      ],
+      "modifiers": [
+        {
+          "attribute": "lightning",
+          "value": 100
+        }
+      ]
+    }
+  ]
+}

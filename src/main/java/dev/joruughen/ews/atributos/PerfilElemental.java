@@ -63,6 +63,39 @@ public final class PerfilElemental {
         return calcular(victima, source, true);
     }
 
+    /**
+     * ¿La configuración del atacante tiene una regla de ataque (con elementos) para este damage type, ya sea
+     * en la propia entidad o en un ítem que lleva equipado? Si la tiene, esa regla manda incluso sobre un
+     * archivo de damage_types con "special".
+     */
+    public static boolean tieneReglaAtaque(LivingEntity entidad, DamageSource source) {
+        Holder<DamageType> tipo = source.typeHolder();
+
+        ResourceLocation entityId = ForgeRegistries.ENTITY_TYPES.getKey(entidad.getType());
+        AtributosDataType datos = DataLoaderEvent.datosEntidad(entityId);
+        ReglaDamageType reglaEntidad = datos != null ? ReglaDamageType.buscar(datos.damageTypes(), tipo, false) : null;
+        if (reglaEntidad != null && reglaEntidad.tieneModificadores(false)) return true;
+
+        // Con keep_bonuses: false la regla de la entidad (aunque no tenga elementos) deja fuera a los ítems
+        if (reglaEntidad != null && !reglaEntidad.keepBonuses()) return false;
+
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = entidad.getItemBySlot(slot);
+            if (stack.isEmpty()) continue;
+
+            AtributosDataType datosItem = DataLoaderEvent.datosItem(ForgeRegistries.ITEMS.getKey(stack.getItem()));
+            if (datosItem == null || datosItem.damageTypes().isEmpty()) continue;
+
+            ReglaDamageType regla = ReglaDamageType.buscar(datosItem.damageTypes(), tipo, false);
+            if (regla == null) continue;
+
+            for (Modificador modificador : regla.modifiers()) {
+                if (esDeCategoria(modificador.atributo(), false) && modificador.aplicaEnSlot(slot)) return true;
+            }
+        }
+        return false;
+    }
+
     /** Perfil de ataque fijo de un archivo de la carpeta damage_types. */
     public static Resultado desdeDamageType(DamageTypeData data, ResourceLocation damageType) {
         Map<Elemento, Double> valores = new EnumMap<>(Elemento.class);
@@ -193,11 +226,11 @@ public final class PerfilElemental {
         return new Resultado(valores, descripcion);
     }
 
-    /** weapon_mode efectivo para el ataque: el de la regla si lo define, si no el de la entidad, si no "add". */
+    /** weapon_mode efectivo para el ataque: el de la regla si lo define, si no el de la entidad, si no "weapon" (por defecto el arma reemplaza al perfil del mob). */
     private static ModoArma modoArma(AtributosDataType datosEntidad, ReglaDamageType reglaEntidad, boolean resist) {
-        if (resist) return ModoArma.ADD;
+        if (resist) return ModoArma.ADD; // en resistencia no aplica: siempre se suma
         if (reglaEntidad != null && reglaEntidad.weaponMode().isPresent()) return reglaEntidad.weaponMode().get();
-        return datosEntidad != null ? datosEntidad.weaponMode().orElse(ModoArma.ADD) : ModoArma.ADD;
+        return datosEntidad != null ? datosEntidad.weaponMode().orElse(ModoArma.WEAPON) : ModoArma.WEAPON;
     }
 
     /** Un modificador de arma "aporta" si suma (addition) un valor positivo a un atributo de ataque de EWS. */

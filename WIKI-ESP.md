@@ -66,7 +66,7 @@ Todo va dentro de `data/ews/` de tu datapack:
 | `entities` | Perfil elemental de un mob (vanilla o de cualquier mod) | `modifiers` + `damage_types` opcional (secciones 4 y 7) |
 | `items` | Atributos elementales que da un ítem equipado | `modifiers` + `damage_types` opcional (secciones 4 y 7) |
 | `groups` | Lo mismo que `entities`/`items`, pero para varios ids a la vez | `ids` + `modifiers` + `damage_types` opcional |
-| `damage_types` | Composición elemental fija de un `DamageType` (lava, caída, veneno…) cuando **no hay atacante**, o siempre si es `special` | `damage` + `special` (sección 6) |
+| `damage_types` | Composición elemental fija de un `DamageType` (lava, caída, veneno…) cuando **no hay atacante**, o también con atacante si es `special` (salvo que el atacante o un ítem que lleva equipado tenga una regla para ese damage type) | `damage` + `special` (sección 6) |
 
 > **Ojo con el nombre**: la **carpeta** `damage_types/` (sección 6) y el **campo** `"damage_types"` dentro de un archivo de entidad/ítem (sección 7) son dos cosas distintas.
 
@@ -117,7 +117,7 @@ Dos formas de nombrar a quién le aplica un archivo:
   - **`value`** *(obligatorio)*: número. Su significado depende de `operation`.
   - **`slots`** *(opcional, solo tiene efecto en `items`, se ignora en `entities`)*: lista con uno o más de `head`, `chest`, `legs`, `feet`, `main`, `off`. Si no lo ponés, el modificador aplica en cualquier slot donde esté puesto el ítem. Si lo ponés, **solo** aplica cuando el ítem está en ese slot específico.
 - **`damage_types`** *(opcional)*: reglas que cambian el perfil para ciertos damage types. Ver sección 7. Si no lo ponés, el mod funciona exactamente igual que siempre.
-- **`weapon_mode`** *(opcional, solo entidades, default `"add"`)*: cómo se combina el ataque del mob con el arma que tiene en la mano. Ver 4.5.
+- **`weapon_mode`** *(opcional, solo entidades, default `"weapon"`)*: cómo se combina el ataque del mob con el arma que tiene en la mano. Ver 4.5.
 
 No hace falta listar los 13 elementos — el que no aparece en `modifiers` simplemente vale 0.
 
@@ -134,13 +134,13 @@ Si un ítem/entidad matchea tanto un `group` como su propio archivo en `items`/`
 
 ### 4.5 `weapon_mode`: cómo se combina el mob con el arma de la mano
 
-Por defecto, si un mob tiene un perfil de ataque y además empuña un arma que da elementos, **se suman**: un wither skeleton con `blood 100` y una espada con `slash 100` pega `blood 100 + slash 100` (el 200 % del golpe). `weapon_mode` cambia eso. Va en el archivo de la entidad (`entities` o `groups`); en `items` se ignora.
+Por defecto (`"weapon"`), si un mob tiene un perfil de ataque y además empuña un arma que da elementos, **cuenta solo el arma**: un zombie con `slash 100` que sostiene una pala con `strike 100` pega solo `strike 100`. Con la mano vacía, o con un ítem que no da elementos, sigue con su perfil. `weapon_mode` permite cambiar eso: con `"add"` se suman (un wither skeleton con `blood 100` y una espada con `slash 100` pegaría `blood 100 + slash 100`, el 200 % del golpe) y con `"share"` se reparten. Va en el archivo de la entidad (`entities` o `groups`); en `items` se ignora.
 
 | `weapon_mode` | Sin arma en la mano | Con arma en la mano |
 |---|---|---|
-| `"add"` (default) | Perfil del mob | Perfil del mob + arma (puede pasar de 100) |
+| `"add"` | Perfil del mob | Perfil del mob + arma (puede pasar de 100) |
 | `"share"` | Perfil del mob | Perfil del mob + arma, y si el total pasa de 100 se **reparte proporcionalmente** hasta 100 |
-| `"weapon"` | Perfil del mob | **Solo el arma**: el ataque del mob se ignora |
+| `"weapon"` (default) | Perfil del mob | **Solo el arma**: el ataque del mob se ignora |
 
 **Ejemplo `share`: wither skeleton que es sangre, pero con espada mitad sangre y mitad corte.**
 `data/ews/entities/minecraft/wither_skeleton.json`:
@@ -158,12 +158,11 @@ Por defecto, si un mob tiene un perfil de ataque y además empuña un arma que d
 ```
 Sin espada: `blood 100`. Con la espada de piedra: `blood 100 + slash 100 = 200` → se escala a `blood 50 + slash 50`. (En vanilla el wither skeleton **siempre** aparece con espada de piedra.)
 
-**Ejemplo `weapon`: zombie que a mano limpia hace corte, pero con un arma hace solo lo del arma.**
+**Ejemplo `weapon` (es el default, no hace falta escribirlo): zombie que a mano limpia hace corte, pero con un arma hace solo lo del arma.**
 `data/ews/entities/minecraft/zombie.json`:
 ```json
 {
-  "modifiers": [ { "attribute": "slash", "value": 100 } ],
-  "weapon_mode": "weapon"
+  "modifiers": [ { "attribute": "slash", "value": 100 } ]
 }
 ```
 Sin nada en la mano: `slash 100`. Con una pala que da `strike 100`: solo `strike 100` (el `slash` del zombie no cuenta).
@@ -175,9 +174,9 @@ Sin nada en la mano: `slash 100`. Con una pala que da `strike 100`: solo `strike
 - **`share` solo achica**: si el total no pasa de 100 no se toca nada (ej. mob `blood 30` + arma `slash 30` = 60 → queda así, y el 40 % restante sigue siendo daño sin tipo).
 - **`share` con valores desiguales**: es proporcional a lo que aporta cada uno. Mob `blood 100` + arma `slash 50, fire 50` → `blood 50, slash 25, fire 25`. Mob `blood 100` + arma `slash 200` → `blood 33.3, slash 66.7`.
 - Solo afecta al **ataque**; las resistencias no cambian.
-- Una regla de `damage_types` puede tener su propio `weapon_mode` (sección 7.2), que reemplaza al de la entidad solo para esos damage types. Ej.: que el zombie use `weapon` solo para `mob_attack`.
+- Una regla de `damage_types` puede tener su propio `weapon_mode` (sección 7.2), que reemplaza al de la entidad solo para esos damage types. Ej.: que el zombie use `add` solo para `mob_attack`.
 - Con `keep_bonuses: false` (7.4) el arma no se tiene en cuenta, así que `weapon_mode` no tiene efecto.
-- También sirve para jugadores (`entities/minecraft/player.json`): por ejemplo, puños `strike 100` con `weapon_mode: "weapon"`, para que con un arma cuente solo el arma.
+- También sirve para jugadores (`entities/minecraft/player.json`): por ejemplo, puños `strike 100`; con un arma en la mano cuenta solo el arma (si querés que se sumen, `weapon_mode: "add"`).
 
 ## 5. Ejemplos básicos
 
@@ -250,7 +249,7 @@ Archivos en la **carpeta** `data/ews/damage_types/<namespace>/<damage_type>.json
 - **`damage`**: objeto con pares `"elemento": valor` (los 13 nombres de ataque de la sección 1, sin `_resist`). Los que no pongas valen 0.
 - **`special`**:
   - `false` u omitido: este perfil se usa **solo cuando el daño no tiene atacante viviente** (lava, caída, veneno, fuego en el suelo…). Si hay atacante, manda el perfil del atacante.
-  - `true`: este perfil se usa **siempre** para ese `DamageType`, ignorando por completo al atacante (y sus reglas).
+  - `true`: este perfil se usa para ese `DamageType` **aunque haya atacante**, ignorando su perfil por defecto, su arma y sus bonos. **Única excepción:** si el atacante tiene en su configuración (`entities`/`groups`) una **regla para ese damage type** con elementos de ataque (sección 7), o lleva equipado un **ítem** cuya regla para ese damage type da elementos de ataque (7.5), esa regla gana y el `special` no se usa. Así podés fijar un perfil para todos con `special` y que un mob concreto, o un arma concreta, lo cambie con su propia regla.
 
 Las **resistencias** de la víctima se aplican igual en ambos casos (incluidas sus reglas por damage type de la sección 7).
 
@@ -293,7 +292,7 @@ Cada regla (cada objeto dentro de `"damage_types"`) tiene:
 | `types` | sí | — | Lista de damage types a los que aplica la regla. Puede ser un id (`"minecraft:magic"`, o solo `"magic"` que asume `minecraft:`) o un **tag** con `#` (`"#minecraft:is_fire"`). Ver sección 8 para encontrar ids. |
 | `mode` | no | `"replace"` | `"replace"`: la regla **reemplaza** al perfil por defecto. `"add"`: la regla **se suma** al perfil por defecto. Ver 7.3. |
 | `keep_bonuses` | no | `true` | Solo para `entities`/`groups` de mobs. `true`: el equipo, pociones y modificadores de otros mods siguen sumando encima de la regla. `false`: la regla manda sola. Ver 7.4. En `items` se ignora. |
-| `weapon_mode` | no | el de la entidad | Solo para `entities`/`groups`. Reemplaza el `weapon_mode` de la entidad (4.5) solo para estos damage types. Una regla puede tener **solo** `weapon_mode` sin `modifiers`: entonces no cambia el perfil, solo cómo se combina con el arma. |
+| `weapon_mode` | no | el de la entidad (`weapon` si no tiene) | Solo para `entities`/`groups`. Reemplaza el `weapon_mode` de la entidad (4.5) solo para estos damage types. Una regla puede tener **solo** `weapon_mode` sin `modifiers`: entonces no cambia el perfil, solo cómo se combina con el arma. |
 | `modifiers` | no | `[]` | Mismo formato que el `modifiers` de la sección 4. Podés mezclar atributos de **ataque** y de **resistencia** en la misma regla. Solo cuentan los atributos de EWS (los 13 elementos y sus `_resist`); cualquier otro se ignora y se avisa en el log. |
 
 **Ataque y resistencia en la misma regla:** los atributos de ataque (`fire`, `slash`…) de una regla se usan cuando la entidad/ítem **hace** daño de ese tipo; los de resistencia (`fire_resist`…) cuando lo **recibe**. Una regla que solo tiene resistencias no toca el ataque, y viceversa.
@@ -339,6 +338,7 @@ En `items` (o `groups` de ítems) las reglas cambian **solo lo que aporta ese í
 - **Armadura**: sus resistencias se usan cuando quien la lleva **recibe** daño de ese tipo.
 - En reglas de ítems funcionan las tres operaciones (`addition`, `multiply_base`, `multiply_total`) y `slots`, igual que en la sección 4. `keep_bonuses` se ignora.
 - `replace` en ítems: para ataque, se quitan **todos** los atributos de ataque que daba ese ítem y se ponen los de la regla; para resistencias, solo se reemplazan las que la regla nombra.
+- Una regla de ítem con elementos de **ataque** también le gana a un archivo `damage_types` con `special` (sección 6), mientras el ítem esté equipado en un slot donde la regla aplique. El ítem tiene que estar equipado **en el momento del daño**: un proyectil no recuerda con qué ítem se lanzó.
 
 Ejemplo — un báculo de otro mod cuyos hechizos son ender, pero que a melee pega como impacto:
 
@@ -545,12 +545,13 @@ Para cada golpe:
 
 **Perfil de ataque** (de dónde salen los % de cada elemento):
 
-1. Si la carpeta `damage_types` tiene ese damage type con `special: true` → se usa ese perfil fijo.
-2. Si hay atacante viviente → su perfil:
-   1. Regla de la entidad (`entities`/`groups`) para ese damage type, si hay (sección 7.6). Si no, su perfil por defecto (`modifiers`).
+1. Si hay atacante viviente y su configuración (`entities`/`groups`) tiene una **regla para ese damage type** con elementos de ataque (sección 7.6), o lleva equipado un **ítem** con una regla así (7.5) → se usa su perfil con esas reglas (paso 3), aunque exista un archivo `special`.
+2. Si la carpeta `damage_types` tiene ese damage type con `special: true` → se usa ese perfil fijo (ignora al atacante).
+3. Si hay atacante viviente (sin regla para ese damage type) → su perfil:
+   1. Su regla para ese damage type, si la hay (sección 7.6). Si no, su perfil por defecto (`modifiers`).
    2. Más el equipo, pociones y modificadores de otros mods (salvo `keep_bonuses: false`), donde cada ítem equipado con una regla para ese damage type aporta los valores de su regla en vez de los normales.
-   3. `weapon_mode` (4.5; el de la regla si lo tiene, si no el de la entidad): si el arma de la mano principal aporta elementos, con `weapon` se descarta el perfil del paso 2.1 y con `share` se reparte todo hasta 100 si se pasa.
-3. Si no hay atacante → perfil de la carpeta `damage_types` (no `special`). Si tampoco hay, EWS no toca el daño.
+   3. `weapon_mode` (4.5; el de la regla si lo tiene, si no el de la entidad): si el arma de la mano principal aporta elementos, con `weapon` se descarta el perfil del paso 3.1 y con `share` se reparte todo hasta 100 si se pasa.
+4. Si no hay atacante → perfil de la carpeta `damage_types` (no `special`). Si tampoco hay, EWS no toca el daño. (Con atacante, un archivo no `special` nunca se usa.)
 
 **Resistencias de la víctima**: siempre su perfil (regla de la entidad para ese damage type o, si no, el default) + su equipo (con las reglas de cada pieza).
 
@@ -572,7 +573,7 @@ En Jade, sin apretar la tecla se ven los daños por defecto y las reglas de **at
 - Podés omitir `modifiers`/`damage`/`ids`/`damage_types` si no hacen falta.
 - No hace falta declarar los 13 elementos en cada archivo — lo que no aparece vale 0.
 - `slots` y las operaciones porcentuales (`multiply_base`/`multiply_total`) **solo tienen efecto en ítems**; en `entities` (incluidas sus reglas) se ignoran: los mobs solo usan `addition`.
-- **Un mob con arma pega el doble de lo esperado**: su perfil y el del arma se están sumando. Usá `weapon_mode: "share"` o `"weapon"` (4.5).
+- **Un mob con arma pega el doble de lo esperado**: su perfil y el del arma se están sumando (`weapon_mode: "add"`). Quitá ese campo (el default es `"weapon"`) o usá `"share"` (4.5).
 - **Si la suma de ataque de una regla no llega a 100**, el resto del golpe es daño sin tipo (sección 2), igual que en el perfil por defecto.
 - **La regla no se aplica**: revisá con `debug_info = true` que el id en `types` sea exactamente el que muestra el chat (incluido el namespace del mod), y que la regla tenga atributos de la categoría correcta (ataque para cuando el mob pega, `_resist` para cuando recibe).
 - **Error al cargar**: si un JSON está mal escrito (ej. `"mode": "sumar"` o una regla sin `types`), esa parte no se carga y el error aparece en `logs/latest.log` (`Error loading <archivo>: …`). También avisa ahí si un `attribute` no existe (typo). Revisá el log siempre que algo no haga efecto.

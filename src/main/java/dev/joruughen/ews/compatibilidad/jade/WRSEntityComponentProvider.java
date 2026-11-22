@@ -89,7 +89,7 @@ public enum WRSEntityComponentProvider implements IEntityComponentProvider, ISer
         Style estiloEncabezado = Style.EMPTY.withColor(TextColor.fromRgb(0x00FF00));
 
         // weapon_mode de la entidad (cómo combina su ataque con el arma de la mano)
-        if (!resist && datos.weaponMode().isPresent() && datos.weaponMode().get() != ModoArma.ADD) {
+        if (!resist && datos.weaponMode().isPresent() && datos.weaponMode().get() != ModoArma.WEAPON) {
             iTooltip.add(Component.literal(" ").append(textoModoArma(datos.weaponMode().get()).setStyle(estiloEncabezado)));
         }
 

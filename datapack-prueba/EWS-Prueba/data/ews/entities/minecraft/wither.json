@@ -16,6 +16,17 @@
           "value": 100
         }
       ]
+    },
+    {
+      "types": [
+        "minecraft:player_explosion"
+      ],
+      "modifiers": [
+        {
+          "attribute": "lightning",
+          "value": 100
+        }
+      ]
     }
   ]
 }
