@@ -134,13 +134,14 @@ Si un ítem/entidad matchea tanto un `group` como su propio archivo en `items`/`
 
 ### 4.5 `weapon_mode`: cómo se combina el mob con el arma de la mano
 
-Por defecto (`"weapon"`), si un mob tiene un perfil de ataque y además empuña un arma que da elementos, **cuenta solo el arma**: un zombie con `slash 100` que sostiene una pala con `strike 100` pega solo `strike 100`. Con la mano vacía, o con un ítem que no da elementos, sigue con su perfil. `weapon_mode` permite cambiar eso: con `"add"` se suman (un wither skeleton con `blood 100` y una espada con `slash 100` pegaría `blood 100 + slash 100`, el 200 % del golpe) y con `"share"` se reparten. Va en el archivo de la entidad (`entities` o `groups`); en `items` se ignora.
+Por defecto (`"weapon"`), si un mob tiene un perfil de ataque y además empuña un arma que da elementos, **cuenta solo el arma**: un zombie con `slash 100` que sostiene una pala con `strike 100` pega solo `strike 100`. Con la mano vacía, o con un ítem que no da elementos, sigue con su perfil. `weapon_mode` permite cambiar eso: con `"add"` se suman (un wither skeleton con `blood 100` y una espada con `slash 100` pegaría `blood 100 + slash 100`, el 200 % del golpe), con `"share"` se reparten y con `"mob"` el arma se ignora por completo. Va en el archivo de la entidad (`entities` o `groups`); en `items` se ignora.
 
 | `weapon_mode` | Sin arma en la mano | Con arma en la mano |
 |---|---|---|
 | `"add"` | Perfil del mob | Perfil del mob + arma (puede pasar de 100) |
 | `"share"` | Perfil del mob | Perfil del mob + arma, y si el total pasa de 100 se **reparte proporcionalmente** hasta 100 |
 | `"weapon"` (default) | Perfil del mob | **Solo el arma**: el ataque del mob se ignora |
+| `"mob"` | Perfil del mob | **Solo el mob**: el arma de la mano principal no aporta nada (ni sus elementos ni sus reglas por damage type) |
 
 **Ejemplo `share`: wither skeleton que es sangre, pero con espada mitad sangre y mitad corte.**
 `data/ews/entities/minecraft/wither_skeleton.json`:
@@ -167,9 +168,20 @@ Sin espada: `blood 100`. Con la espada de piedra: `blood 100 + slash 100 = 200` 
 ```
 Sin nada en la mano: `slash 100`. Con una pala que da `strike 100`: solo `strike 100` (el `slash` del zombie no cuenta).
 
+**Ejemplo `mob`: wither skeleton que siempre pega sangre, aunque la espada de piedra esté configurada.**
+`data/ews/entities/minecraft/wither_skeleton.json`:
+```json
+{
+  "modifiers": [ { "attribute": "blood", "value": 100 } ],
+  "weapon_mode": "mob"
+}
+```
+Con la espada de piedra del ejemplo `share` (`slash 100`): sigue pegando solo `blood 100`. Un jugador u otro mob con esa espada sí hace `slash`.
+
 **Detalles importantes:**
 
 - **Qué cuenta como "arma"**: el ítem de la **mano principal**, y solo si le da al mob algún elemento de ataque con `addition` y valor positivo (por su archivo de `items`/`groups` o por la regla de ese ítem para ese damage type). Un ítem que no está en el datapack —una antorcha, o un arma de otro mod que no configuraste— **no cuenta**: el mob sigue con su perfil. Así un zombie con una antorcha sigue haciendo `slash`.
+- **Con `"mob"`** se ignora todo lo que da el ítem de la mano principal: sus atributos (del datapack y de otros mods) y sus reglas por damage type, que tampoco le ganan a un archivo `special` (sección 6). Da igual si ese ítem da elementos o no.
 - **Mano secundaria, armadura, pociones y otros mods** siguen sumando como siempre. En `share` también entran en el reparto.
 - **`share` solo achica**: si el total no pasa de 100 no se toca nada (ej. mob `blood 30` + arma `slash 30` = 60 → queda así, y el 40 % restante sigue siendo daño sin tipo).
 - **`share` con valores desiguales**: es proporcional a lo que aporta cada uno. Mob `blood 100` + arma `slash 50, fire 50` → `blood 50, slash 25, fire 25`. Mob `blood 100` + arma `slash 200` → `blood 33.3, slash 66.7`.
@@ -246,12 +258,31 @@ Archivos en la **carpeta** `data/ews/damage_types/<namespace>/<damage_type>.json
 }
 ```
 
-- **`damage`**: objeto con pares `"elemento": valor` (los 13 nombres de ataque de la sección 1, sin `_resist`). Los que no pongas valen 0.
+- **`damage`**: objeto con pares `"elemento": valor` (los 13 nombres de ataque de la sección 1, sin `_resist`), más `"neutral"` (ver abajo). Los que no pongas valen 0.
 - **`special`**:
   - `false` u omitido: este perfil se usa **solo cuando el daño no tiene atacante viviente** (lava, caída, veneno, fuego en el suelo…). Si hay atacante, manda el perfil del atacante.
   - `true`: este perfil se usa para ese `DamageType` **aunque haya atacante**, ignorando su perfil por defecto, su arma y sus bonos. **Única excepción:** si el atacante tiene en su configuración (`entities`/`groups`) una **regla para ese damage type** con elementos de ataque (sección 7), o lleva equipado un **ítem** cuya regla para ese damage type da elementos de ataque (7.5), esa regla gana y el `special` no se usa. Así podés fijar un perfil para todos con `special` y que un mob concreto, o un arma concreta, lo cambie con su propia regla.
 
 Las **resistencias** de la víctima se aplican igual en ambos casos (incluidas sus reglas por damage type de la sección 7).
+
+**Daño neutro (`"neutral"`)**: el porcentaje del golpe que no tiene elemento. Pasa tal cual: no le afectan resistencias ni debilidades. Sirve sobre todo con `special`, para que un damage type no adopte el perfil del atacante y quede como si no hubiera nada configurado.
+
+Ejemplo — un zombie con ataque `fire 100` que también hace el damage type `otromod:scream`, y ese grito tiene que ser daño neutro, no fuego:
+
+`data/ews/damage_types/otromod/scream.json`:
+```json
+{
+  "damage": {
+    "neutral": 100
+  },
+  "special": true
+}
+```
+Con el golpe normal (`mob_attack`), el zombie sigue pegando `fire 100`. Con el grito, el 100 % del golpe es neutro: no es fuego y las resistencias de la víctima no cuentan.
+
+- `neutral` cuenta en el total como cualquier elemento: `fire 50` + `neutral 50` es mitad fuego y mitad neutro. Si el total pasa de 100, el golpe hace más daño, igual que con los elementos.
+- Lo que falta para llegar a 100 ya es daño sin elemento (sección 2), así que `{"special": true}` sin `damage` da el mismo resultado. `neutral` lo deja explícito y aparece en el debug (`Neutro: <daño>`).
+- La excepción de `special` sigue valiendo: si el atacante, o un ítem que lleva equipado, tiene una regla con elementos de ataque para ese damage type, esa regla gana.
 
 Si un daño no tiene atacante **y** no tiene archivo en esta carpeta, EWS no lo modifica.
 
@@ -581,12 +612,12 @@ Para cada golpe:
 
 **Perfil de ataque** (de dónde salen los % de cada elemento):
 
-1. Si hay atacante viviente y su configuración (`entities`/`groups`) tiene una **regla para ese damage type** con elementos de ataque (sección 7.6), o lleva equipado un **ítem** con una regla así (7.5; en el proyectil de un jugador, el arma con la que lo lanzó cuenta como equipada en la mano principal) → se usa su perfil con esas reglas (paso 3), aunque exista un archivo `special`.
+1. Si hay atacante viviente y su configuración (`entities`/`groups`) tiene una **regla para ese damage type** con elementos de ataque (sección 7.6), o lleva equipado un **ítem** con una regla así (7.5; en el proyectil de un jugador, el arma con la que lo lanzó cuenta como equipada en la mano principal; con `weapon_mode: "mob"` el arma de la mano principal no cuenta) → se usa su perfil con esas reglas (paso 3), aunque exista un archivo `special`.
 2. Si la carpeta `damage_types` tiene ese damage type con `special: true` → se usa ese perfil fijo (ignora al atacante).
 3. Si hay atacante viviente (sin regla para ese damage type) → su perfil:
    1. Su regla para ese damage type, si la hay (sección 7.6). Si no, su perfil por defecto (`modifiers`).
    2. Más el equipo, pociones y modificadores de otros mods (salvo `keep_bonuses: false`), donde cada ítem equipado con una regla para ese damage type aporta los valores de su regla en vez de los normales.
-   3. `weapon_mode` (4.5; el de la regla si lo tiene, si no el de la entidad): si el arma de la mano principal aporta elementos, con `weapon` se descarta el perfil del paso 3.1 y con `share` se reparte todo hasta 100 si se pasa.
+   3. `weapon_mode` (4.5; el de la regla si lo tiene, si no el de la entidad): si el arma de la mano principal aporta elementos, con `weapon` se descarta el perfil del paso 3.1 y con `share` se reparte todo hasta 100 si se pasa. Con `mob` el arma de la mano principal no aporta nada.
 4. Si no hay atacante → perfil de la carpeta `damage_types` (no `special`). Si tampoco hay, EWS no toca el daño. (Con atacante, un archivo no `special` nunca se usa.)
 
 **Resistencias de la víctima**: siempre su perfil (regla de la entidad para ese damage type o, si no, el default) + su equipo (con las reglas de cada pieza).

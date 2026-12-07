@@ -47,14 +47,18 @@ import java.util.UUID;
  */
 public final class PerfilElemental {
 
-    /** Valores por elemento y descripción de las reglas que se usaron (para el modo debug). */
-    public record Resultado(Map<Elemento, Double> valores, List<String> reglas) {
+    /**
+     * Valores por elemento, porcentaje de daño neutro (sin elemento, sin resistencias; solo lo dan los archivos de
+     * damage_types con "neutral") y descripción de las reglas que se usaron (para el modo debug).
+     */
+    public record Resultado(Map<Elemento, Double> valores, double neutral, List<String> reglas) {
         public double valor(Elemento elemento) {
             return valores.getOrDefault(elemento, 0.0);
         }
 
+        /** Total del perfil: elementos + neutral. Lo que falte para 100 también es daño sin elemento. */
         public double total() {
-            return valores.values().stream().mapToDouble(Double::doubleValue).sum();
+            return valores.values().stream().mapToDouble(Double::doubleValue).sum() + neutral;
         }
 
         public String descripcion() {
@@ -77,7 +81,8 @@ public final class PerfilElemental {
     /**
      * ¿La configuración del atacante tiene una regla de ataque (con elementos) para este damage type, ya sea
      * en la propia entidad o en un ítem que lleva equipado? Si la tiene, esa regla manda incluso sobre un
-     * archivo de damage_types con "special". Con arma guardada, esa arma cuenta como la de la mano principal.
+     * archivo de damage_types con "special". Con arma guardada, esa arma cuenta como la de la mano principal; con
+     * weapon_mode "mob", el arma de la mano principal no cuenta.
      */
     public static boolean tieneReglaAtaque(LivingEntity entidad, DamageSource source, @Nullable ArmaGuardada armaGuardada) {
         Holder<DamageType> tipo = source.typeHolder();
@@ -90,8 +95,10 @@ public final class PerfilElemental {
         // Con keep_bonuses: false la regla de la entidad (aunque no tenga elementos) deja fuera a los ítems
         if (reglaEntidad != null && !reglaEntidad.keepBonuses()) return false;
 
+        boolean ignorarArma = modoArma(datos, reglaEntidad, false) == ModoArma.MOB;
+
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack stack = itemEn(entidad, slot, armaGuardada);
+            ItemStack stack = itemEn(entidad, slot, armaGuardada, ignorarArma);
             if (stack.isEmpty()) continue;
 
             AtributosDataType datosItem = DataLoaderEvent.datosItem(ForgeRegistries.ITEMS.getKey(stack.getItem()));
@@ -113,14 +120,18 @@ public final class PerfilElemental {
         for (Elemento elemento : Elemento.values()) {
             valores.put(elemento, elemento.valorEn(data.damage()));
         }
-        return new Resultado(valores, List.of("damage_types/" + damageType));
+        double neutral = Math.max(0.0, data.damage().getNeutral());
+        String descripcion = "damage_types/" + damageType + (neutral > 0 ? " [neutral]" : "");
+        return new Resultado(valores, neutral, List.of(descripcion));
     }
 
     /**
-     * Ítem de ese slot para el cálculo. Con arma guardada: en la mano principal va el arma guardada, y si se lanzó
-     * con la mano secundaria, esa mano cuenta como vacía.
+     * Ítem de ese slot para el cálculo. Con weapon_mode "mob", la mano principal cuenta como vacía. Con arma
+     * guardada: en la mano principal va el arma guardada, y si se lanzó con la mano secundaria, esa mano cuenta
+     * como vacía.
      */
-    private static ItemStack itemEn(LivingEntity entidad, EquipmentSlot slot, @Nullable ArmaGuardada armaGuardada) {
+    private static ItemStack itemEn(LivingEntity entidad, EquipmentSlot slot, @Nullable ArmaGuardada armaGuardada, boolean ignorarArma) {
+        if (ignorarArma && slot == EquipmentSlot.MAINHAND) return ItemStack.EMPTY;
         if (armaGuardada != null) {
             if (slot == EquipmentSlot.MAINHAND) return armaGuardada.arma();
             if (slot == EquipmentSlot.OFFHAND && armaGuardada.mano() == InteractionHand.OFF_HAND) return ItemStack.EMPTY;
@@ -140,6 +151,8 @@ public final class PerfilElemental {
         // Una regla con solo weapon_mode (sin modificadores) no toca el perfil base
         ReglaDamageType reglaBase = reglaEntidad != null && reglaEntidad.tieneModificadores(resist) ? reglaEntidad : null;
         ModoArma modoArma = modoArma(datosEntidad, reglaEntidad, resist);
+        // weapon_mode "mob": el arma de la mano principal no aporta nada (ni atributos ni reglas)
+        boolean ignorarArma = modoArma == ModoArma.MOB;
 
         if (reglaEntidad != null) {
             descripcion.add(entityId + " [" + describir(reglaEntidad) + "]");
@@ -152,7 +165,7 @@ public final class PerfilElemental {
 
         if (conservarBonos) {
             for (EquipmentSlot slot : EquipmentSlot.values()) {
-                ItemStack stack = itemEn(entidad, slot, armaGuardada);
+                ItemStack stack = itemEn(entidad, slot, armaGuardada, ignorarArma);
                 if (stack.isEmpty()) continue;
 
                 ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
@@ -190,8 +203,8 @@ public final class PerfilElemental {
 
         // 3) weapon_mode: ¿el arma de la mano principal aporta algún elemento de ataque para este daño?
         boolean armaAporta = false;
-        if (modoArma != ModoArma.ADD && conservarBonos) {
-            for (ModificadorAplicado base : AgregarModificadorItem.modificadoresBase(itemEn(entidad, EquipmentSlot.MAINHAND, armaGuardada), EquipmentSlot.MAINHAND, false)) {
+        if ((modoArma == ModoArma.WEAPON || modoArma == ModoArma.SHARE) && conservarBonos) {
+            for (ModificadorAplicado base : AgregarModificadorItem.modificadoresBase(itemEn(entidad, EquipmentSlot.MAINHAND, armaGuardada, ignorarArma), EquipmentSlot.MAINHAND, false)) {
                 if (!quitar.contains(base.modificador().getId()) && aportaAtaque(base)) armaAporta = true;
             }
             for (ModificadorAplicado aplicado : agregarMano) {
@@ -202,19 +215,23 @@ public final class PerfilElemental {
 
         // 4) Valor final por elemento
         Map<Elemento, Double> valores = new EnumMap<>(Elemento.class);
-        boolean sinReglas = reglaBase == null && quitar.isEmpty() && agregar.isEmpty() && !ignorarBase && armaGuardada == null;
+        boolean sinReglas = reglaBase == null && quitar.isEmpty() && agregar.isEmpty() && !ignorarBase
+                && armaGuardada == null && !ignorarArma;
 
-        // Con arma guardada, lo que aportan los ítems que la entidad tiene ahora en la mano principal (y en la
-        // secundaria, si lanzó con ella) se cambia por lo que aporta el arma guardada en la mano principal: todo lo
-        // que da ese ítem, del datapack y de otros mods (como afijos).
+        // Lo que aporta el ítem que la entidad tiene ahora en la mano principal (todo lo que da ese ítem, del
+        // datapack y de otros mods, como afijos) se quita con weapon_mode "mob", y con arma guardada se cambia por
+        // lo que aporta el arma guardada. Si el arma guardada se lanzó con la mano secundaria, también se quita lo
+        // que aporta el ítem de esa mano.
         Multimap<Attribute, AttributeModifier> manoActual = ArrayListMultimap.create();
         Multimap<Attribute, AttributeModifier> manoGuardada = ImmutableMultimap.of();
-        if (armaGuardada != null) {
+        if (armaGuardada != null || ignorarArma) {
             manoActual.putAll(entidad.getMainHandItem().getAttributeModifiers(EquipmentSlot.MAINHAND));
+        }
+        if (armaGuardada != null) {
             if (armaGuardada.mano() == InteractionHand.OFF_HAND) {
                 manoActual.putAll(entidad.getOffhandItem().getAttributeModifiers(EquipmentSlot.OFFHAND));
             }
-            manoGuardada = armaGuardada.arma().getAttributeModifiers(EquipmentSlot.MAINHAND);
+            if (!ignorarArma) manoGuardada = armaGuardada.arma().getAttributeModifiers(EquipmentSlot.MAINHAND);
         }
 
         for (Elemento elemento : Elemento.values()) {
@@ -264,9 +281,11 @@ public final class PerfilElemental {
             }
         } else if (ignorarBase) {
             descripcion.add(entityId + " [weapon_mode=weapon]");
+        } else if (ignorarArma) {
+            descripcion.add(entityId + " [weapon_mode=mob]");
         }
 
-        return new Resultado(valores, descripcion);
+        return new Resultado(valores, 0.0, descripcion);
     }
 
     /** weapon_mode efectivo para el ataque: el de la regla si lo define, si no el de la entidad, si no "weapon" (por defecto el arma reemplaza al perfil del mob). */

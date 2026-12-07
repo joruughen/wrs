@@ -68,6 +68,10 @@ public class CalcularDamage {
 
         double damageModificado = desglose.values().stream().mapToDouble(Double::doubleValue).sum();
 
+        // Daño neutro ("neutral" en un archivo de damage_types): pasa tal cual, sin resistencias
+        double damageNeutro = damageOriginal * (ataque.neutral() / 100);
+        damageModificado += damageNeutro;
+
         // Si el perfil de ataque no llega a 100, el resto del golpe entra como daño sin tipo (sin resistencias)
         double atributosMinimos = 100 - ataque.total();
         if (atributosMinimos > 0) {
@@ -76,7 +80,7 @@ public class CalcularDamage {
 
         event.setAmount((float) damageModificado);
 
-        MostrarCalculo.obtenerDatos(damageOriginal, desglose, damageModificado, damagetype, atacante, victima,
+        MostrarCalculo.obtenerDatos(damageOriginal, desglose, damageNeutro, damageModificado, damagetype, atacante, victima,
                 ataque.descripcion(), resistencia.descripcion(), armaGuardada != null ? armaGuardada.arma() : null);
     }
 

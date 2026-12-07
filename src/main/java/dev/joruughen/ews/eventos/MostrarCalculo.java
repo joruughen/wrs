@@ -26,6 +26,7 @@ public class MostrarCalculo {
 
     private static float damageOriginal;
     private static Map<Elemento, Double> desglose = new EnumMap<>(Elemento.class);
+    private static double damageNeutro;
     private static double damageModificado;
     private static ResourceLocation damageType;
     private static LivingEntity origenAtacante;
@@ -59,6 +60,7 @@ public class MostrarCalculo {
 
         damageOriginal = 0;
         desglose = new EnumMap<>(Elemento.class);
+        damageNeutro = 0;
         damageModificado = 0;
         damageType = null;
         origenAtacante = null;
@@ -77,6 +79,9 @@ public class MostrarCalculo {
                 if (valor != 0) {
                     mensaje(jugador, Ews.MODID + ".value." + elemento.id(), valor, elemento.color());
                 }
+            }
+            if (damageNeutro != 0) {
+                mensaje(jugador, Ews.MODID + ".value.neutral", damageNeutro, ChatFormatting.GRAY);
             }
             mensaje(jugador, Ews.MODID + ".final_damage", damageModificado, ChatFormatting.GREEN);
         }
@@ -112,7 +117,7 @@ public class MostrarCalculo {
         }
     }
 
-    public static void obtenerDatos(float damageOriginal, Map<Elemento, Double> desglose, double damageModificado,
+    public static void obtenerDatos(float damageOriginal, Map<Elemento, Double> desglose, double damageNeutro, double damageModificado,
                                      ResourceLocation damageType, LivingEntity atacante, LivingEntity victima,
                                      String perfilAtaque, String perfilResistencia, ItemStack armaGuardada) {
         MostrarCalculo.perfilAtaque = perfilAtaque;
@@ -120,6 +125,7 @@ public class MostrarCalculo {
         MostrarCalculo.perfilResistencia = perfilResistencia;
         MostrarCalculo.damageOriginal = damageOriginal;
         MostrarCalculo.desglose = desglose;
+        MostrarCalculo.damageNeutro = damageNeutro;
         MostrarCalculo.damageModificado = damageModificado;
         MostrarCalculo.damageType = damageType;
         MostrarCalculo.origenAtacante = atacante;

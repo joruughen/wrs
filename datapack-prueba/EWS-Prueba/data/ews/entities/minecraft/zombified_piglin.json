@@ -1,0 +1,9 @@
+{
+  "modifiers": [
+    {
+      "attribute": "fire",
+      "value": 100
+    }
+  ],
+  "weapon_mode": "mob"
+}

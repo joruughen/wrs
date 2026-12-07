@@ -5,6 +5,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import java.util.Optional;
 
+/**
+ * Valores por elemento de un archivo de la carpeta damage_types ("damage"). Además de los 13 elementos admite
+ * "neutral": el porcentaje del golpe que es daño neutro (sin elemento: no le afectan las resistencias).
+ */
 public record AtributosData(
         Optional<Double> slash,
         Optional<Double> strike,
@@ -18,7 +22,8 @@ public record AtributosData(
         Optional<Double> blood,
         Optional<Double> evocation,
         Optional<Double> nature,
-        Optional<Double> eldritch
+        Optional<Double> eldritch,
+        Optional<Double> neutral
 ) {
     public static final Codec<AtributosData> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
@@ -34,7 +39,8 @@ public record AtributosData(
                     Codec.DOUBLE.optionalFieldOf("blood").forGetter(AtributosData::blood),
                     Codec.DOUBLE.optionalFieldOf("evocation").forGetter(AtributosData::evocation),
                     Codec.DOUBLE.optionalFieldOf("nature").forGetter(AtributosData::nature),
-                    Codec.DOUBLE.optionalFieldOf("eldritch").forGetter(AtributosData::eldritch)
+                    Codec.DOUBLE.optionalFieldOf("eldritch").forGetter(AtributosData::eldritch),
+                    Codec.DOUBLE.optionalFieldOf("neutral").forGetter(AtributosData::neutral)
             ).apply(instance, AtributosData::new)
     );
 
@@ -42,7 +48,7 @@ public record AtributosData(
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty()
+            Optional.empty(), Optional.empty()
     );
 
     public Double getSlash() { return slash().orElse(0.0); }
@@ -58,6 +64,7 @@ public record AtributosData(
     public Double getEvocation() { return evocation().orElse(0.0); }
     public Double getNature() { return nature().orElse(0.0); }
     public Double getEldritch() { return eldritch().orElse(0.0); }
+    public Double getNeutral() { return neutral().orElse(0.0); }
 
     public AtributosData combinar(AtributosData atributosDataNuevo) {
         return new AtributosData(
@@ -73,7 +80,8 @@ public record AtributosData(
                 Optional.of(this.getBlood() + atributosDataNuevo.getBlood()),
                 Optional.of(this.getEvocation() + atributosDataNuevo.getEvocation()),
                 Optional.of(this.getNature() + atributosDataNuevo.getNature()),
-                Optional.of(this.getEldritch() + atributosDataNuevo.getEldritch())
+                Optional.of(this.getEldritch() + atributosDataNuevo.getEldritch()),
+                Optional.of(this.getNeutral() + atributosDataNuevo.getNeutral())
         );
     }
 }

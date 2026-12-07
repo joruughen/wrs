@@ -134,13 +134,14 @@ If an item/entity matches both a `group` and its own file in `items`/`entities`,
 
 ### 4.5 `weapon_mode`: how a mob combines with the weapon in its hand
 
-By default (`"weapon"`), if a mob has an attack profile and also holds a weapon that grants elements, **only the weapon counts**: a zombie with `slash 100` holding a shovel with `strike 100` hits for `strike 100` only. With an empty hand, or an item that grants no elements, it keeps its own profile. `weapon_mode` lets you change that: with `"add"` they are added (a wither skeleton with `blood 100` holding a sword with `slash 100` would hit for `blood 100 + slash 100`, 200% of the hit) and with `"share"` they are split. It goes in the entity's file (`entities` or `groups`); it's ignored in `items`.
+By default (`"weapon"`), if a mob has an attack profile and also holds a weapon that grants elements, **only the weapon counts**: a zombie with `slash 100` holding a shovel with `strike 100` hits for `strike 100` only. With an empty hand, or an item that grants no elements, it keeps its own profile. `weapon_mode` lets you change that: with `"add"` they are added (a wither skeleton with `blood 100` holding a sword with `slash 100` would hit for `blood 100 + slash 100`, 200% of the hit), with `"share"` they are split and with `"mob"` the weapon is ignored entirely. It goes in the entity's file (`entities` or `groups`); it's ignored in `items`.
 
 | `weapon_mode` | Nothing in hand | Weapon in hand |
 |---|---|---|
 | `"add"` | Mob's profile | Mob's profile + weapon (may exceed 100) |
 | `"share"` | Mob's profile | Mob's profile + weapon, and if the total exceeds 100 it's **scaled down proportionally** to 100 |
 | `"weapon"` (default) | Mob's profile | **Weapon only**: the mob's attack is ignored |
+| `"mob"` | Mob's profile | **Mob only**: the main-hand weapon contributes nothing (neither its elements nor its per-damage-type rules) |
 
 **`share` example: a wither skeleton that is blood, but with a sword is half blood, half slash.**
 `data/ews/entities/minecraft/wither_skeleton.json`:
@@ -167,9 +168,20 @@ No sword: `blood 100`. With the stone sword: `blood 100 + slash 100 = 200` → s
 ```
 Empty hand: `slash 100`. With a shovel granting `strike 100`: only `strike 100` (the zombie's `slash` doesn't count).
 
+**`mob` example: a wither skeleton that always deals blood, even though the stone sword is configured.**
+`data/ews/entities/minecraft/wither_skeleton.json`:
+```json
+{
+  "modifiers": [ { "attribute": "blood", "value": 100 } ],
+  "weapon_mode": "mob"
+}
+```
+With the stone sword from the `share` example (`slash 100`): it still deals only `blood 100`. A player or another mob holding that sword does deal `slash`.
+
 **Important details:**
 
 - **What counts as a "weapon"**: the **main-hand** item, and only if it grants the mob some attack element via `addition` with a positive value (from its `items`/`groups` file or from that item's rule for that damage type). An item that isn't in the datapack — a torch, or a weapon from another mod you didn't configure — **doesn't count**: the mob keeps its profile. So a zombie holding a torch still deals `slash`.
+- **With `"mob"`** everything the main-hand item grants is ignored: its attributes (from the datapack and from other mods) and its per-damage-type rules, which don't beat a `special` file either (section 6). It doesn't matter whether that item grants elements or not.
 - **Off hand, armor, potions and other mods** keep adding as always. With `share` they are also part of the split.
 - **`share` only scales down**: if the total doesn't exceed 100 nothing changes (e.g. mob `blood 30` + weapon `slash 30` = 60 → stays as is, and the remaining 40% is still untyped damage).
 - **`share` with uneven values**: it's proportional to what each side contributes. Mob `blood 100` + weapon `slash 50, fire 50` → `blood 50, slash 25, fire 25`. Mob `blood 100` + weapon `slash 200` → `blood 33.3, slash 66.7`.
@@ -246,12 +258,31 @@ Files in the **folder** `data/ews/damage_types/<namespace>/<damage_type>.json`. 
 }
 ```
 
-- **`damage`**: object with `"element": value` pairs (the 13 attack names from section 1, without `_resist`). Anything you leave out is 0.
+- **`damage`**: object with `"element": value` pairs (the 13 attack names from section 1, without `_resist`), plus `"neutral"` (see below). Anything you leave out is 0.
 - **`special`**:
   - `false` or omitted: this profile is used **only when the damage has no living attacker** (lava, falling, poison, fire on the ground…). If there is an attacker, the attacker's profile is used.
   - `true`: this profile is used for that `DamageType` **even if there is an attacker**, ignoring its default profile, weapon and bonuses. **The only exception:** if the attacker has, in its configuration (`entities`/`groups`), a **rule for that damage type** with attack elements (section 7), or it has equipped an **item** whose rule for that damage type grants attack elements (7.5), that rule wins and `special` is not used. This way you can fix a profile for everyone with `special` and let a specific mob, or a specific weapon, override it with its own rule.
 
 The victim's **resistances** apply the same way in both cases (including its per-damage-type rules from section 7).
+
+**Neutral damage (`"neutral"`)**: the percentage of the hit that has no element. It goes through as is: resistances and weaknesses don't affect it. It's mainly useful with `special`, so a damage type doesn't take the attacker's profile and behaves as if nothing were configured.
+
+Example — a zombie with a `fire 100` attack that also deals the `othermod:scream` damage type, and that scream must be neutral damage, not fire:
+
+`data/ews/damage_types/othermod/scream.json`:
+```json
+{
+  "damage": {
+    "neutral": 100
+  },
+  "special": true
+}
+```
+With its normal hit (`mob_attack`), the zombie still deals `fire 100`. With the scream, 100% of the hit is neutral: it isn't fire, and the victim's resistances don't count.
+
+- `neutral` counts toward the total like any element: `fire 50` + `neutral 50` is half fire, half neutral. If the total goes over 100, the hit deals more damage, same as with elements.
+- Whatever is missing to reach 100 is already untyped damage (section 2), so `{"special": true}` with no `damage` gives the same result. `neutral` makes it explicit and shows up in debug (`Neutral: <damage>`).
+- The `special` exception still applies: if the attacker, or an item it has equipped, has a rule with attack elements for that damage type, that rule wins.
 
 If a damage has no attacker **and** no file in this folder, EWS doesn't modify it.
 
@@ -581,12 +612,12 @@ For each hit:
 
 **Attack profile** (where each element's % comes from):
 
-1. If there is a living attacker and its configuration (`entities`/`groups`) has a **rule for that damage type** with attack elements (section 7.6), or it has equipped an **item** with such a rule (7.5; for a player's projectile, the weapon it was launched with counts as equipped in the main hand) → its profile with those rules is used (step 3), even if a `special` file exists.
+1. If there is a living attacker and its configuration (`entities`/`groups`) has a **rule for that damage type** with attack elements (section 7.6), or it has equipped an **item** with such a rule (7.5; for a player's projectile, the weapon it was launched with counts as equipped in the main hand; with `weapon_mode: "mob"` the main-hand weapon doesn't count) → its profile with those rules is used (step 3), even if a `special` file exists.
 2. If the `damage_types` folder has that damage type with `special: true` → that fixed profile is used (the attacker is ignored).
 3. If there is a living attacker (with no rule for that damage type) → its profile:
    1. Its rule for that damage type, if any (section 7.6). Otherwise its default profile (`modifiers`).
    2. Plus equipment, potion effects and other mods' modifiers (unless `keep_bonuses: false`), where each equipped item with a rule for that damage type contributes its rule's values instead of its normal ones.
-   3. `weapon_mode` (4.5; the rule's if it has one, otherwise the entity's): if the main-hand weapon grants elements, `weapon` discards the profile from step 3.1 and `share` scales everything down to 100 if it goes over.
+   3. `weapon_mode` (4.5; the rule's if it has one, otherwise the entity's): if the main-hand weapon grants elements, `weapon` discards the profile from step 3.1 and `share` scales everything down to 100 if it goes over. With `mob` the main-hand weapon contributes nothing.
 4. If there is no attacker → profile from the `damage_types` folder (non-`special`). If there's none either, EWS leaves the damage alone. (With an attacker, a non-`special` file is never used.)
 
 **Victim's resistances**: always its profile (the entity's rule for that damage type or, if none, the default) + its equipment (with each piece's rules).

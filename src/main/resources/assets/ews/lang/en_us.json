@@ -73,6 +73,7 @@
     "ews.value.evocation": "Evocation: %s",
     "ews.value.nature": "Nature: %s",
     "ews.value.eldritch": "Eldritch: %s",
+    "ews.value.neutral": "Neutral: %s",
 
     "ews.value.slash_resist": "Slash Resistance: %s",
     "ews.value.strike_resist": "Strike Resistance: %s",
@@ -102,6 +103,7 @@
     "ews.tooltip.weapon_mode.add": "(weapon adds)",
     "ews.tooltip.weapon_mode.share": "(shares with weapon)",
     "ews.tooltip.weapon_mode.weapon": "(weapon replaces)",
+    "ews.tooltip.weapon_mode.mob": "(ignores weapon)",
     "ews.key.show_defenses": "Show Defenses",
     "ews.key.gui": "EWS"
 }

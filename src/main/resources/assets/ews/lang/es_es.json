@@ -73,6 +73,7 @@
     "ews.value.evocation": "Evocación: %s",
     "ews.value.nature": "Naturaleza: %s",
     "ews.value.eldritch": "Primigenio: %s",
+    "ews.value.neutral": "Neutro: %s",
 
     "ews.value.slash_resist": "Resistencia al Corte: %s",
     "ews.value.strike_resist": "Resistencia al Impacto: %s",
@@ -102,6 +103,7 @@
     "ews.tooltip.weapon_mode.add": "(el arma suma)",
     "ews.tooltip.weapon_mode.share": "(reparte con el arma)",
     "ews.tooltip.weapon_mode.weapon": "(el arma reemplaza)",
+    "ews.tooltip.weapon_mode.mob": "(ignora el arma)",
     "ews.key.show_defenses": "Mostrar Defensas",
     "ews.key.gui": "EWS"
 }
