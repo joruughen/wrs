@@ -23,7 +23,7 @@ public class Atributos {
     public static final double ATAQUE_MIN = 0.0;
     public static final double ATAQUE_MAX = 1000.0;
     public static final double RESIST_MIN = -100.0;
-    public static final double RESIST_MAX = 80.0;
+    public static final double RESIST_MAX = 100.0;
 
     private static final Map<Elemento, RegistryObject<Attribute>> DAMAGE = new EnumMap<>(Elemento.class);
     private static final Map<Elemento, RegistryObject<Attribute>> RESIST = new EnumMap<>(Elemento.class);

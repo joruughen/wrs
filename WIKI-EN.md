@@ -48,10 +48,10 @@ In other words, **an element's attack value is the percentage of the hit that be
 
 Then that slice of damage is affected by the victim's **resistance** to the same element:
 
-- Resistance between `0` and `80`: reduces that slice linearly (`resistance = 50` → half damage of that element). The maximum is 80, so there is never full immunity.
+- Resistance between `0` and `100`: reduces that slice linearly (`resistance = 50` → half damage of that element, `100` → immune to that element).
 - Negative resistance (down to `-100`): **amplifies** that element (`resistance = -20` → +20% damage of that element, `-100` → double).
 
-**Limits**: the final value of each attribute (after adding all equipment and modifiers) is clamped to these ranges: **attack `0` to `1000`**, **resistance `-100` to `80`**. Anything past the limit is ignored.
+**Limits**: the final value of each attribute (after adding all equipment and modifiers) is clamped to these ranges: **attack `0` to `1000`**, **resistance `-100` to `100`**. Anything past the limit is ignored.
 
 The 13 elements are calculated **independently** (each one against 100% of the original damage) and then **added together**. If the attack values of your 13 elements **add up to less than 100**, the difference is added separately as untyped damage, which **is not affected by any resistance** — so if you give a mob only `fire = 30`, the other 70% of the hit will ignore all of the victim's elemental resistances. Keep this in mind when balancing.
 
@@ -615,3 +615,4 @@ In Jade, without holding the key you see the default damage and the **attack** r
 - **Loading error**: if a JSON is malformed (e.g. `"mode": "sum"` or a rule without `types`), that part is not loaded and the error shows up in `logs/latest.log` (`Error loading <file>: …`). It also warns there if an `attribute` doesn't exist (typo). Always check the log when something has no effect.
 - Datapack changes are applied with `/reload` on the server. Jade and item tooltips (client side) receive the data when **joining the world**: after a `/reload`, leave and rejoin to see them updated.
 - Mobs that were already spawned keep the default profile they had when they spawned; per-damage-type rules, on the other hand, are read on every hit.
+- **With AttributeFix, attribute limits aren't the ones from section 2** (for example, attack or resistance going up to infinity in Apothic's attributes menu): AttributeFix stores in `config/attributefix.json` the min and max each attribute had the first time it ran, and enforces them again on every launch, even if a newer EWS version changed them. With the game closed, delete the entries starting with `ews:` from that file (or the whole file, if you never edited it) and they're recreated with the current limits. Setting `"enabled": false` doesn't work. Do it again whenever an EWS version changes its limits.

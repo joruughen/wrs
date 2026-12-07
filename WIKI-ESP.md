@@ -48,10 +48,10 @@ Es decir, **el valor de ataque de un elemento es el porcentaje del golpe que se 
 
 Después, ese trozo de daño se ve afectado por la **resistencia** de la víctima a ese mismo elemento:
 
-- Resistencia entre `0` y `80`: reduce ese porcentaje linealmente (`resistencia = 50` → mitad de daño de ese elemento). El máximo es 80, así que nunca hay inmunidad total.
+- Resistencia entre `0` y `100`: reduce ese porcentaje linealmente (`resistencia = 50` → mitad de daño de ese elemento, `100` → inmunidad a ese elemento).
 - Resistencia negativa (hasta `-100`): **amplifica** ese elemento (`resistencia = -20` → +20 % de daño de ese elemento, `-100` → el doble).
 
-**Límites**: el valor final de cada atributo (después de sumar todo el equipo y los modificadores) se recorta a estos rangos: **ataque `0` a `1000`**, **resistencia `-100` a `80`**. Lo que se pase del límite no cuenta.
+**Límites**: el valor final de cada atributo (después de sumar todo el equipo y los modificadores) se recorta a estos rangos: **ataque `0` a `1000`**, **resistencia `-100` a `100`**. Lo que se pase del límite no cuenta.
 
 Los 13 elementos se calculan de forma **independiente** (cada uno contra el 100 % del daño original) y después se **suman**. Si sumás los valores de ataque de tus 13 elementos y **no llegan a 100**, la diferencia se agrega aparte como daño sin tipo, que **no pasa por ninguna resistencia** — así que si a un mob solo le ponés `fire = 30` y nada más, el otro 70 % del golpe va a ignorar todas las resistencias elementales de la víctima. Tenelo en cuenta al balancear.
 
@@ -615,3 +615,4 @@ En Jade, sin apretar la tecla se ven los daños por defecto y las reglas de **at
 - **Error al cargar**: si un JSON está mal escrito (ej. `"mode": "sumar"` o una regla sin `types`), esa parte no se carga y el error aparece en `logs/latest.log` (`Error loading <archivo>: …`). También avisa ahí si un `attribute` no existe (typo). Revisá el log siempre que algo no haga efecto.
 - Los cambios en el datapack se aplican con `/reload` en el servidor. Jade y los tooltips de ítems (lado cliente) reciben los datos al **entrar al mundo**: después de un `/reload`, salí y volvé a entrar para verlos actualizados.
 - Los mobs que ya estaban spawneados conservan el perfil por defecto que tenían al aparecer; las reglas por damage type, en cambio, se leen en cada golpe.
+- **Con AttributeFix, los límites de los atributos no son los de la sección 2** (por ejemplo, ataque o resistencia hasta infinito en el menú de atributos de Apothic): AttributeFix guarda en `config/attributefix.json` el mínimo y el máximo que tenía cada atributo la primera vez que arrancó, y los vuelve a imponer en cada arranque, aunque EWS los haya cambiado en una versión nueva. Con el juego cerrado, borrá las entradas que empiezan por `ews:` de ese archivo (o el archivo entero, si nunca lo editaste) y se vuelven a crear con los límites actuales. Poner `"enabled": false` no sirve. Repetilo cada vez que una versión de EWS cambie sus límites.
