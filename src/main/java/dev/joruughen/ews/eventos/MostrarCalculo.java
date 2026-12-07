@@ -8,9 +8,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -30,6 +32,7 @@ public class MostrarCalculo {
     private static LivingEntity origenVictima;
     private static String perfilAtaque;
     private static String perfilResistencia;
+    private static ItemStack armaGuardada;
 
     @SubscribeEvent
     public static void onLivingHurt(LivingDamageEvent event) {
@@ -62,6 +65,7 @@ public class MostrarCalculo {
         origenVictima = null;
         perfilAtaque = null;
         perfilResistencia = null;
+        armaGuardada = null;
 
     }
 
@@ -87,6 +91,11 @@ public class MostrarCalculo {
             jugador.sendSystemMessage(Component.translatable(Ews.MODID + ".debug.attack_profile", perfilAtaque)
                     .withStyle(ChatFormatting.AQUA));
         }
+        if (armaGuardada != null) {
+            jugador.sendSystemMessage(Component.translatable(Ews.MODID + ".debug.saved_weapon",
+                            ForgeRegistries.ITEMS.getKey(armaGuardada.getItem()).toString())
+                    .withStyle(ChatFormatting.AQUA));
+        }
         if (perfilResistencia != null) {
             jugador.sendSystemMessage(Component.translatable(Ews.MODID + ".debug.resist_profile", perfilResistencia)
                     .withStyle(ChatFormatting.AQUA));
@@ -105,8 +114,9 @@ public class MostrarCalculo {
 
     public static void obtenerDatos(float damageOriginal, Map<Elemento, Double> desglose, double damageModificado,
                                      ResourceLocation damageType, LivingEntity atacante, LivingEntity victima,
-                                     String perfilAtaque, String perfilResistencia) {
+                                     String perfilAtaque, String perfilResistencia, ItemStack armaGuardada) {
         MostrarCalculo.perfilAtaque = perfilAtaque;
+        MostrarCalculo.armaGuardada = armaGuardada;
         MostrarCalculo.perfilResistencia = perfilResistencia;
         MostrarCalculo.damageOriginal = damageOriginal;
         MostrarCalculo.desglose = desglose;

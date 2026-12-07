@@ -1,0 +1,25 @@
+{
+  "modifiers": [
+    {
+      "attribute": "pierce",
+      "value": 100
+    }
+  ],
+  "damage_types": [
+    {
+      "types": [
+        "minecraft:trident"
+      ],
+      "modifiers": [
+        {
+          "attribute": "fire",
+          "value": 50
+        },
+        {
+          "attribute": "pierce",
+          "value": 50
+        }
+      ]
+    }
+  ]
+}

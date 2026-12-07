@@ -36,6 +36,9 @@ public class CalcularDamage {
             atacante = atacanteDirecto;
         }
 
+        // Si un jugador lanzó un proyectil, el arma con la que lo lanzó cuenta como la de su mano principal
+        GuardarArmaProyectil.ArmaGuardada armaGuardada = GuardarArmaProyectil.armaGuardada(source, atacante);
+
         float damageOriginal = event.getAmount();
 
         ResourceKey<DamageType> damageTypeResourceKey = source.typeHolder().unwrapKey().orElse(null);
@@ -47,8 +50,8 @@ public class CalcularDamage {
         // Perfil de ataque: regla del atacante (o de un ítem que lleva equipado) para este damage type > damage_types "special"
         // > perfil por defecto del atacante > damage_types normal (solo sin atacante)
         PerfilElemental.Resultado ataque;
-        if (atacante != null && (!especial || PerfilElemental.tieneReglaAtaque(atacante, source))) {
-            ataque = PerfilElemental.ataque(atacante, source);
+        if (atacante != null && (!especial || PerfilElemental.tieneReglaAtaque(atacante, source, armaGuardada))) {
+            ataque = PerfilElemental.ataque(atacante, source, armaGuardada);
         } else if (dataDamage != null) {
             ataque = PerfilElemental.desdeDamageType(dataDamage, damagetype);
         } else {
@@ -74,7 +77,7 @@ public class CalcularDamage {
         event.setAmount((float) damageModificado);
 
         MostrarCalculo.obtenerDatos(damageOriginal, desglose, damageModificado, damagetype, atacante, victima,
-                ataque.descripcion(), resistencia.descripcion());
+                ataque.descripcion(), resistencia.descripcion(), armaGuardada != null ? armaGuardada.arma() : null);
     }
 
     public static double calcularDamage(double ataqueValor, double defensaValor, float damageOriginal) {

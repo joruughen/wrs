@@ -95,6 +95,7 @@
     "ews.debug.attacker": "Atacante: %s",
     "ews.debug.target": "Objetivo: %s",
     "ews.debug.attack_profile": "Perfil de ataque: %s",
+    "ews.debug.saved_weapon": "Arma guardada (proyectil): %s",
     "ews.debug.resist_profile": "Perfil de resistencia: %s",
     "ews.tooltip.rule": "Con daño %s:",
     "ews.tooltip.rule_add": "Con daño %s (extra):",

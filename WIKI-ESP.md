@@ -338,7 +338,7 @@ En `items` (o `groups` de ítems) las reglas cambian **solo lo que aporta ese í
 - **Armadura**: sus resistencias se usan cuando quien la lleva **recibe** daño de ese tipo.
 - En reglas de ítems funcionan las tres operaciones (`addition`, `multiply_base`, `multiply_total`) y `slots`, igual que en la sección 4. `keep_bonuses` se ignora.
 - `replace` en ítems: para ataque, se quitan **todos** los atributos de ataque que daba ese ítem y se ponen los de la regla; para resistencias, solo se reemplazan las que la regla nombra.
-- Una regla de ítem con elementos de **ataque** también le gana a un archivo `damage_types` con `special` (sección 6), mientras el ítem esté equipado en un slot donde la regla aplique. El ítem tiene que estar equipado **en el momento del daño**: un proyectil no recuerda con qué ítem se lanzó.
+- Una regla de ítem con elementos de **ataque** también le gana a un archivo `damage_types` con `special` (sección 6), mientras el ítem esté equipado en un slot donde la regla aplique. El ítem tiene que estar equipado **en el momento del daño**, salvo en los proyectiles de un jugador, que recuerdan el arma con la que se lanzaron (ver más abajo).
 
 Ejemplo — un báculo de otro mod cuyos hechizos son ender, pero que a melee pega como impacto:
 
@@ -370,6 +370,42 @@ Ejemplo — pechera que resiste el fuego solo contra daño de fuego (lava, fuego
       "types": ["#minecraft:is_fire"],
       "mode": "add",
       "modifiers": [ { "attribute": "fire_resist", "value": 30 } ]
+    }
+  ]
+}
+```
+
+#### Proyectiles lanzados por un jugador
+
+Cuando un **jugador** lanza un proyectil (flecha, tridente, lanza, bola de fuego de un bastón…), el proyectil **guarda el arma que tenía en la mano** en ese momento. Al impactar, esa arma cuenta como la de la mano principal, aunque el jugador ya no la tenga:
+
+- Un tridente lanzado sale del inventario: sin esto, al impactar no habría tridente equipado y su regla no se usaría.
+- Con un arco podés cambiar a la espada antes de que llegue la flecha: la flecha sigue usando el arco.
+
+Detalles:
+
+- **Reemplaza a la mano principal** en ese golpe: cuentan las reglas del arma guardada, sus atributos (del datapack y de otros mods) y el `weapon_mode` se decide con ella. Lo que tengas en la mano al impactar no cuenta.
+- **Qué mano se guarda**: con arcos, tridentes y lanzas, la mano con la que los usaste; con una ballesta cargada, la mano que tiene la ballesta; con cualquier otro proyectil, la mano principal. Si lo lanzaste con la mano secundaria, esa mano cuenta como vacía en ese golpe (para no contar el arma dos veces), y una regla con `"slots": ["main"]` se aplica igual.
+- **Qué cuenta como proyectil**: una entidad que vuela y tiene dueño (la clase `Projectile` de vanilla, que usan casi todos los mods). El damage type no importa. No cuentan los daños instantáneos sin entidad (rayos o hechizos que dañan directo), ni las nubes de poción, la TNT o las invocaciones: esos usan lo que tengas en la mano en el momento del daño.
+- **Solo jugadores.** Los mobs no pierden el arma al lanzarla, así que siguen usando la de su mano al impactar.
+- Un proyectil que ya estaba volando antes de instalar esta versión, o el de un dispensador, no guarda nada y se calcula como antes.
+- Con el modo debug aparece `Arma guardada (proyectil): <ítem>` cuando se usó el arma guardada (8.1).
+
+Ejemplo — tridente que a melee pega perforante y lanzado hace fuego + perforante, aunque `minecraft:trident` tenga un archivo `damage_types` con `special` (sección 6):
+
+`data/ews/items/minecraft/trident.json`:
+```json
+{
+  "modifiers": [
+    { "attribute": "pierce", "value": 100 }
+  ],
+  "damage_types": [
+    {
+      "types": ["minecraft:trident"],
+      "modifiers": [
+        { "attribute": "fire",   "value": 50 },
+        { "attribute": "pierce", "value": 50 }
+      ]
     }
   ]
 }
@@ -490,13 +526,13 @@ Cuando el evocador recibe daño mágico, `fire_resist` pasa de 10 a 60 y `evocat
 
 1. Abrí `config/ews-common.toml` y poné `debug_info = true` (y `debug_damage = true` si además querés ver los números).
 2. Entrá al mundo y dejá que el mob te pegue (o pegale vos).
-3. En el chat aparece `Tipo de Daño: <id>` (ese es el id que va en `types`), `Atacante: <mob>`, y qué perfil se usó (`Perfil de ataque` / `Perfil de resistencia`: `default`, o la regla que se aplicó).
+3. En el chat aparece `Tipo de Daño: <id>` (ese es el id que va en `types`), `Atacante: <mob>`, y qué perfil se usó (`Perfil de ataque` / `Perfil de resistencia`: `default`, o la regla que se aplicó). Si el golpe vino de un proyectil tuyo, también `Arma guardada (proyectil): <ítem>` (7.5).
 
 Si el daño no tiene ni atacante ni archivo en la carpeta `damage_types`, verás `No se encontraron datos para el tipo de daño …` (solo con `debug_info`).
 
 ### 8.2 Quién cuenta como "atacante"
 
-El atacante es la entidad **dueña** del daño, no el proyectil: para una flecha es el esqueleto que la disparó; para una poción lanzada, la bruja. Por eso las reglas van en el archivo del mob que dispara/lanza. (Si el daño viene directamente de otra entidad viviente, se usa esa.)
+El atacante es la entidad **dueña** del daño, no el proyectil: para una flecha es el esqueleto que la disparó; para una poción lanzada, la bruja. Por eso las reglas van en el archivo del mob que dispara/lanza. (Si el daño viene directamente de otra entidad viviente, se usa esa.) Si el proyectil lo lanzó un **jugador**, además, el arma con la que lo lanzó cuenta como la de su mano principal (7.5).
 
 ### 8.3 Damage types vanilla más comunes en mobs
 
@@ -545,7 +581,7 @@ Para cada golpe:
 
 **Perfil de ataque** (de dónde salen los % de cada elemento):
 
-1. Si hay atacante viviente y su configuración (`entities`/`groups`) tiene una **regla para ese damage type** con elementos de ataque (sección 7.6), o lleva equipado un **ítem** con una regla así (7.5) → se usa su perfil con esas reglas (paso 3), aunque exista un archivo `special`.
+1. Si hay atacante viviente y su configuración (`entities`/`groups`) tiene una **regla para ese damage type** con elementos de ataque (sección 7.6), o lleva equipado un **ítem** con una regla así (7.5; en el proyectil de un jugador, el arma con la que lo lanzó cuenta como equipada en la mano principal) → se usa su perfil con esas reglas (paso 3), aunque exista un archivo `special`.
 2. Si la carpeta `damage_types` tiene ese damage type con `special: true` → se usa ese perfil fijo (ignora al atacante).
 3. Si hay atacante viviente (sin regla para ese damage type) → su perfil:
    1. Su regla para ese damage type, si la hay (sección 7.6). Si no, su perfil por defecto (`modifiers`).

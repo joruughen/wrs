@@ -338,7 +338,7 @@ In `items` (or item `groups`) rules change **only what that item contributes**, 
 - **Armor**: its resistances are used when its wearer **takes** damage of that type.
 - In item rules all three operations (`addition`, `multiply_base`, `multiply_total`) and `slots` work, just like in section 4. `keep_bonuses` is ignored.
 - `replace` on items: for attack, **all** attack attributes that item granted are removed and the rule's are used instead; for resistances, only the ones the rule names are replaced.
-- An item rule with **attack** elements also beats a `damage_types` file with `special` (section 6), as long as the item is equipped in a slot where the rule applies. The item must be equipped **at the moment of the damage**: a projectile doesn't remember which item it was launched with.
+- An item rule with **attack** elements also beats a `damage_types` file with `special` (section 6), as long as the item is equipped in a slot where the rule applies. The item must be equipped **at the moment of the damage**, except for a player's projectiles, which remember the weapon they were launched with (see below).
 
 Example — a staff from another mod whose spells are ender, but whose melee hits are strike:
 
@@ -370,6 +370,42 @@ Example — a chestplate that resists fire only against fire damage (lava, fire,
       "types": ["#minecraft:is_fire"],
       "mode": "add",
       "modifiers": [ { "attribute": "fire_resist", "value": 30 } ]
+    }
+  ]
+}
+```
+
+#### Projectiles launched by a player
+
+When a **player** launches a projectile (arrow, trident, spear, a staff's fireball…), the projectile **stores the weapon they were holding** at that moment. On impact, that weapon counts as the main-hand one, even if the player no longer has it:
+
+- A thrown trident leaves the inventory: without this, no trident would be equipped on impact and its rule wouldn't be used.
+- With a bow you can switch to your sword before the arrow lands: the arrow still uses the bow.
+
+Details:
+
+- **It replaces the main hand** for that hit: the stored weapon's rules and attributes (from the datapack and from other mods) count, and `weapon_mode` is decided with it. Whatever you hold on impact doesn't count.
+- **Which hand is stored**: for bows, tridents and spears, the hand you used them with; for a loaded crossbow, the hand holding the crossbow; for any other projectile, the main hand. If you launched it with the off hand, that hand counts as empty for that hit (so the weapon isn't counted twice), and a rule with `"slots": ["main"]` still applies.
+- **What counts as a projectile**: an entity that flies and has an owner (vanilla's `Projectile` class, which almost every mod uses). The damage type doesn't matter. Instant damage without an entity (lightning, spells that hit directly), potion clouds, TNT and summons don't count: they use whatever you hold at the moment of the damage.
+- **Players only.** Mobs don't lose their weapon when they throw it, so they keep using the one in their hand on impact.
+- A projectile that was already flying before this version was installed, or one from a dispenser, stores nothing and is calculated as before.
+- In debug mode, `Saved weapon (projectile): <item>` shows up when the stored weapon was used (8.1).
+
+Example — a trident that deals pierce in melee and fire + pierce when thrown, even if `minecraft:trident` has a `damage_types` file with `special` (section 6):
+
+`data/ews/items/minecraft/trident.json`:
+```json
+{
+  "modifiers": [
+    { "attribute": "pierce", "value": 100 }
+  ],
+  "damage_types": [
+    {
+      "types": ["minecraft:trident"],
+      "modifiers": [
+        { "attribute": "fire",   "value": 50 },
+        { "attribute": "pierce", "value": 50 }
+      ]
     }
   ]
 }
@@ -490,13 +526,13 @@ When the evoker takes magic damage, `fire_resist` goes from 10 to 60 and `evocat
 
 1. Open `config/ews-common.toml` and set `debug_info = true` (and `debug_damage = true` if you also want the numbers).
 2. Join the world and let the mob hit you (or hit it yourself).
-3. The chat shows `Damage Type: <id>` (that's the id that goes in `types`), `Attacker: <mob>`, and which profile was used (`Attack profile` / `Resist profile`: `default`, or the rule that was applied).
+3. The chat shows `Damage Type: <id>` (that's the id that goes in `types`), `Attacker: <mob>`, and which profile was used (`Attack profile` / `Resist profile`: `default`, or the rule that was applied). If the hit came from one of your projectiles, also `Saved weapon (projectile): <item>` (7.5).
 
 If the damage has neither an attacker nor a file in the `damage_types` folder, you'll see `No data found for the damage type …` (only with `debug_info`).
 
 ### 8.2 Who counts as the "attacker"
 
-The attacker is the entity that **owns** the damage, not the projectile: for an arrow it's the skeleton that shot it; for a thrown potion, the witch. That's why rules go in the file of the mob that shoots/throws. (If the damage comes directly from another living entity, that one is used.)
+The attacker is the entity that **owns** the damage, not the projectile: for an arrow it's the skeleton that shot it; for a thrown potion, the witch. That's why rules go in the file of the mob that shoots/throws. (If the damage comes directly from another living entity, that one is used.) If a **player** launched the projectile, the weapon they launched it with also counts as their main-hand weapon (7.5).
 
 ### 8.3 Most common vanilla damage types for mobs
 
@@ -545,7 +581,7 @@ For each hit:
 
 **Attack profile** (where each element's % comes from):
 
-1. If there is a living attacker and its configuration (`entities`/`groups`) has a **rule for that damage type** with attack elements (section 7.6), or it has equipped an **item** with such a rule (7.5) → its profile with those rules is used (step 3), even if a `special` file exists.
+1. If there is a living attacker and its configuration (`entities`/`groups`) has a **rule for that damage type** with attack elements (section 7.6), or it has equipped an **item** with such a rule (7.5; for a player's projectile, the weapon it was launched with counts as equipped in the main hand) → its profile with those rules is used (step 3), even if a `special` file exists.
 2. If the `damage_types` folder has that damage type with `special: true` → that fixed profile is used (the attacker is ignored).
 3. If there is a living attacker (with no rule for that damage type) → its profile:
    1. Its rule for that damage type, if any (section 7.6). Otherwise its default profile (`modifiers`).

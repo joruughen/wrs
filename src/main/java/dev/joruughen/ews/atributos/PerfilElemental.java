@@ -1,5 +1,8 @@
 package dev.joruughen.ews.atributos;
 
+import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
 import dev.joruughen.ews.data.AtributosDataType;
 import dev.joruughen.ews.data.DamageTypeData;
 import dev.joruughen.ews.data.DataLoaderEvent;
@@ -8,6 +11,8 @@ import dev.joruughen.ews.data.ModoArma;
 import dev.joruughen.ews.data.ReglaDamageType;
 import dev.joruughen.ews.eventos.AgregarModificadorItem;
 import dev.joruughen.ews.eventos.AgregarModificadorItem.ModificadorAplicado;
+import dev.joruughen.ews.eventos.GuardarArmaProyectil.ArmaGuardada;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
@@ -20,6 +25,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -34,6 +40,10 @@ import java.util.UUID;
  * concreto, aplicando las reglas "damage_types" de su archivo de entities/groups y de los ítems que
  * tiene equipados. Si nada define reglas para ese damage type, el resultado es exactamente el valor
  * actual de sus atributos (comportamiento de siempre).
+ *
+ * <p>En ataque se puede pasar un "arma guardada": el arma con la que un jugador lanzó el proyectil que hizo
+ * el daño. Ocupa el lugar de la mano principal, porque al impactar el jugador puede tener otra cosa en la mano
+ * (o nada, si lanzó un tridente). Si se lanzó con la mano secundaria, esa mano cuenta como vacía.
  */
 public final class PerfilElemental {
 
@@ -55,20 +65,21 @@ public final class PerfilElemental {
     private PerfilElemental() {
     }
 
-    public static Resultado ataque(LivingEntity atacante, DamageSource source) {
-        return calcular(atacante, source, false);
+    /** @param armaGuardada arma con la que se lanzó el proyectil del daño (ver {@code GuardarArmaProyectil}), o null */
+    public static Resultado ataque(LivingEntity atacante, DamageSource source, @Nullable ArmaGuardada armaGuardada) {
+        return calcular(atacante, source, false, armaGuardada);
     }
 
     public static Resultado resistencia(LivingEntity victima, DamageSource source) {
-        return calcular(victima, source, true);
+        return calcular(victima, source, true, null);
     }
 
     /**
      * ¿La configuración del atacante tiene una regla de ataque (con elementos) para este damage type, ya sea
      * en la propia entidad o en un ítem que lleva equipado? Si la tiene, esa regla manda incluso sobre un
-     * archivo de damage_types con "special".
+     * archivo de damage_types con "special". Con arma guardada, esa arma cuenta como la de la mano principal.
      */
-    public static boolean tieneReglaAtaque(LivingEntity entidad, DamageSource source) {
+    public static boolean tieneReglaAtaque(LivingEntity entidad, DamageSource source, @Nullable ArmaGuardada armaGuardada) {
         Holder<DamageType> tipo = source.typeHolder();
 
         ResourceLocation entityId = ForgeRegistries.ENTITY_TYPES.getKey(entidad.getType());
@@ -80,7 +91,7 @@ public final class PerfilElemental {
         if (reglaEntidad != null && !reglaEntidad.keepBonuses()) return false;
 
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack stack = entidad.getItemBySlot(slot);
+            ItemStack stack = itemEn(entidad, slot, armaGuardada);
             if (stack.isEmpty()) continue;
 
             AtributosDataType datosItem = DataLoaderEvent.datosItem(ForgeRegistries.ITEMS.getKey(stack.getItem()));
@@ -105,7 +116,19 @@ public final class PerfilElemental {
         return new Resultado(valores, List.of("damage_types/" + damageType));
     }
 
-    private static Resultado calcular(LivingEntity entidad, DamageSource source, boolean resist) {
+    /**
+     * Ítem de ese slot para el cálculo. Con arma guardada: en la mano principal va el arma guardada, y si se lanzó
+     * con la mano secundaria, esa mano cuenta como vacía.
+     */
+    private static ItemStack itemEn(LivingEntity entidad, EquipmentSlot slot, @Nullable ArmaGuardada armaGuardada) {
+        if (armaGuardada != null) {
+            if (slot == EquipmentSlot.MAINHAND) return armaGuardada.arma();
+            if (slot == EquipmentSlot.OFFHAND && armaGuardada.mano() == InteractionHand.OFF_HAND) return ItemStack.EMPTY;
+        }
+        return entidad.getItemBySlot(slot);
+    }
+
+    private static Resultado calcular(LivingEntity entidad, DamageSource source, boolean resist, @Nullable ArmaGuardada armaGuardada) {
         Holder<DamageType> tipo = source.typeHolder();
         List<String> descripcion = new ArrayList<>();
 
@@ -129,7 +152,7 @@ public final class PerfilElemental {
 
         if (conservarBonos) {
             for (EquipmentSlot slot : EquipmentSlot.values()) {
-                ItemStack stack = entidad.getItemBySlot(slot);
+                ItemStack stack = itemEn(entidad, slot, armaGuardada);
                 if (stack.isEmpty()) continue;
 
                 ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
@@ -160,14 +183,15 @@ public final class PerfilElemental {
                     if (slot == EquipmentSlot.MAINHAND) agregarMano.add(aplicado);
                 }
 
-                descripcion.add(itemId + " (" + slot.getName() + ") [" + describir(regla) + "]");
+                String lugar = slot == EquipmentSlot.MAINHAND && armaGuardada != null ? slot.getName() + ", guardada" : slot.getName();
+                descripcion.add(itemId + " (" + lugar + ") [" + describir(regla) + "]");
             }
         }
 
         // 3) weapon_mode: ¿el arma de la mano principal aporta algún elemento de ataque para este daño?
         boolean armaAporta = false;
         if (modoArma != ModoArma.ADD && conservarBonos) {
-            for (ModificadorAplicado base : AgregarModificadorItem.modificadoresBase(entidad.getMainHandItem(), EquipmentSlot.MAINHAND, false)) {
+            for (ModificadorAplicado base : AgregarModificadorItem.modificadoresBase(itemEn(entidad, EquipmentSlot.MAINHAND, armaGuardada), EquipmentSlot.MAINHAND, false)) {
                 if (!quitar.contains(base.modificador().getId()) && aportaAtaque(base)) armaAporta = true;
             }
             for (ModificadorAplicado aplicado : agregarMano) {
@@ -178,7 +202,20 @@ public final class PerfilElemental {
 
         // 4) Valor final por elemento
         Map<Elemento, Double> valores = new EnumMap<>(Elemento.class);
-        boolean sinReglas = reglaBase == null && quitar.isEmpty() && agregar.isEmpty() && !ignorarBase;
+        boolean sinReglas = reglaBase == null && quitar.isEmpty() && agregar.isEmpty() && !ignorarBase && armaGuardada == null;
+
+        // Con arma guardada, lo que aportan los ítems que la entidad tiene ahora en la mano principal (y en la
+        // secundaria, si lanzó con ella) se cambia por lo que aporta el arma guardada en la mano principal: todo lo
+        // que da ese ítem, del datapack y de otros mods (como afijos).
+        Multimap<Attribute, AttributeModifier> manoActual = ArrayListMultimap.create();
+        Multimap<Attribute, AttributeModifier> manoGuardada = ImmutableMultimap.of();
+        if (armaGuardada != null) {
+            manoActual.putAll(entidad.getMainHandItem().getAttributeModifiers(EquipmentSlot.MAINHAND));
+            if (armaGuardada.mano() == InteractionHand.OFF_HAND) {
+                manoActual.putAll(entidad.getOffhandItem().getAttributeModifiers(EquipmentSlot.OFFHAND));
+            }
+            manoGuardada = armaGuardada.arma().getAttributeModifiers(EquipmentSlot.MAINHAND);
+        }
 
         for (Elemento elemento : Elemento.values()) {
             Attribute atributo = Atributos.de(elemento, resist);
@@ -198,7 +235,13 @@ public final class PerfilElemental {
 
             List<AttributeModifier> modificadores = new ArrayList<>();
             if (conservarBonos) {
+                Set<UUID> deManoActual = new HashSet<>();
+                for (AttributeModifier modificador : manoActual.get(atributo)) deManoActual.add(modificador.getId());
+
                 for (AttributeModifier modificador : instancia.getModifiers()) {
+                    if (!quitar.contains(modificador.getId()) && !deManoActual.contains(modificador.getId())) modificadores.add(modificador);
+                }
+                for (AttributeModifier modificador : manoGuardada.get(atributo)) {
                     if (!quitar.contains(modificador.getId())) modificadores.add(modificador);
                 }
                 for (ModificadorAplicado aplicado : agregar) {
