@@ -1,0 +1,6 @@
+{
+  "modifiers": [
+    { "attribute": "fire_resist", "value": 60, "slots": ["chest"] },
+    { "attribute": "aqua_resist", "value": -60, "slots": ["chest"] }
+  ]
+}

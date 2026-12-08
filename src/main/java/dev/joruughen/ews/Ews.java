@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.joruughen.ews.atributos.Atributos;
 import dev.joruughen.ews.data.DataLoaderEvent;
 import dev.joruughen.ews.network.DataSyncPacket;
+import dev.joruughen.ews.network.IconosDamagePacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
@@ -26,7 +27,7 @@ public class Ews {
     public static final String MODID = "ews";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final String PROTOCOL_VERSION = "1.0";
+    private static final String PROTOCOL_VERSION = "1.1";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -45,10 +46,12 @@ public class Ews {
         MinecraftForge.EVENT_BUS.register(DataLoaderEvent.class);
 
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ConfigCliente.SPEC);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         CHANNEL.registerMessage(0, DataSyncPacket.class, DataSyncPacket::encode, DataSyncPacket::decode, DataSyncPacket::handle);
+        CHANNEL.registerMessage(1, IconosDamagePacket.class, IconosDamagePacket::encode, IconosDamagePacket::decode, IconosDamagePacket::handle);
     }
 
     @SubscribeEvent

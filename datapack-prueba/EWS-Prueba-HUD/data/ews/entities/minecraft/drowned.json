@@ -1,0 +1,10 @@
+{
+  "damage_types": [
+    {
+      "types": ["minecraft:mob_attack"],
+      "modifiers": [
+        { "attribute": "aqua", "value": 100 }
+      ]
+    }
+  ]
+}

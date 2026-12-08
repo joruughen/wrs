@@ -631,9 +631,55 @@ Archivo `config/ews-common.toml`:
 | `detalles` | `false` | En Jade muestra el nombre del atributo junto al número (no solo el ícono). |
 | `debug_damage` | `false` | Muestra en el chat el cálculo de cada golpe: daño inicial, daño de cada elemento (solo los que no son 0) y daño final. |
 | `debug_info` | `false` | Muestra en el chat los datos de cada golpe: damage type, atacante/objetivo y qué perfil/regla se usó (incluido `weapon_mode`, ej. `minecraft:wither_skeleton [weapon_mode=share, x0.50]`). Se pueden activar las dos a la vez. |
-| `mostrar_reglas_damage_type` | `true` | Muestra las reglas por damage type en Jade (`Con daño magic:` debajo de los daños/resistencias del mob) y en el tooltip de los ítems. Ponelo en `false` para ocultarlas (las reglas siguen funcionando). |
+| `mostrar_reglas_damage_type` | `true` | Muestra las reglas por damage type en el tooltip de los ítems. Ponelo en `false` para ocultarlas (las reglas siguen funcionando). En Jade se controla aparte, en `ews-client.toml` (ver abajo). |
 
-En Jade, sin apretar la tecla se ven los daños por defecto y las reglas de **ataque**; apretando la tecla de "Mostrar Defensas" se ven resistencias/debilidades y las reglas de **resistencia**.
+En Jade, sin apretar la tecla se ven los daños por defecto del mob; apretando la tecla de "Mostrar Defensas" se ven sus resistencias/debilidades. Por defecto Jade muestra solo esa configuración general; las reglas por damage type se pueden sumar con `[jade]` en `ews-client.toml`.
+
+### Íconos y HUD de daño (`ews-client.toml`)
+
+Archivo `config/ews-client.toml` (solo del cliente: cada jugador elige los suyos). Los cambios se aplican al guardar el archivo, sin reiniciar.
+
+**`[jade]`**:
+
+| Opción | Default | Qué hace |
+|---|---|---|
+| `mostrar_reglas_damage_type` | `false` | Además de la configuración general del mob, muestra sus reglas por damage type (`Con daño magic:` debajo de los daños/resistencias) y su `weapon_mode`: las de **ataque** sin apretar la tecla y las de **resistencia** apretándola. Las reglas funcionan igual aunque no se muestren. |
+
+**`[iconos]`**: cada elemento tiene el id del **efecto** cuya textura se usa como su ícono, en Jade y en el HUD de daño. `neutral` es el ícono del daño sin elemento. Vale cualquier efecto, también de otros mods (`"modid:efecto"`); sin `modid:` se asume `minecraft:`. Si el efecto no existe se usa el ícono por defecto.
+
+```toml
+[iconos_jade]
+	slash = "minecraft:strength"
+	strike = "minecraft:mining_fatigue"
+	pierce = "minecraft:jump_boost"
+	fire = "minecraft:fire_resistance"
+	ice = "minecraft:levitation"
+	lightning = "minecraft:glowing"
+	nature = "minecraft:luck"
+	aqua = "minecraft:water_breathing"
+	evocation = "minecraft:bad_omen"
+	holy = "minecraft:invisibility"
+	blood = "minecraft:instant_damage"
+	ender = "minecraft:night_vision"
+	eldritch = "minecraft:darkness"
+	neutral = "minecraft:resistance"
+```
+
+**HUD de daño**: al **recibir** daño, el ícono de cada elemento del golpe sube a la derecha de la hotbar, ondulando levemente y desvaneciéndose.
+- Aparece cada elemento con porcentaje de ataque en el golpe, más el ícono **neutral** si parte del golpe (o todo, como en una caída) no tiene elemento. Si un golpe tiene varios, salen escalonados, de mayor a menor daño; el tamaño depende de cuánto del golpe se llevó cada uno.
+- **Efectividad**: el tamaño del ícono depende de tu resistencia a ese elemento. Sin resistencia tiene su tamaño normal; con **debilidad** crece de a poco hasta x1.5 en -50 de resistencia (y sale con más rebote), y con **resistencia** se achica hasta x0.5 en +50 (y se ve más apagado). Una **inmunidad** (resistencia de 100 o más) lo muestra gris y breve.
+- Si el mismo ícono vuelve a salir casi a la vez (por ejemplo, varios golpes del mismo elemento seguidos), el que ya está late en vez de repetirse.
+- Se ubica según la hotbar, el slot del offhand (si sos zurdo) y el indicador de ataque, y se adapta al tamaño de GUI y a cualquier resolución. Si tenés los **subtítulos** activados, comparten la esquina inferior derecha.
+
+Al **hacer** daño (también con flechas, tridentes y otros proyectiles tuyos), los íconos del golpe salen desde el centro del mob golpeado, al estilo de los números de daño de muchos RPG. Se dibujan por delante de todo, así que se ven aunque haya bloques u otras entidades en el medio, y se achican con la distancia como una partícula, sin volverse ilegibles de lejos. Suben en línea recta, se desvanecen y duran menos que los del daño recibido. Los elementos de un golpe salen juntos, en una fila. La efectividad se marca igual, pero según las resistencias del mob.
+
+Cada HUD tiene su propia sección, así que se configuran por separado: `[hud.recibido]` (daño que recibís) y `[hud.hecho]` (daño que hacés). Las dos tienen las mismas opciones:
+
+| Opción | Default | Qué hace |
+|---|---|---|
+| `mostrar` | `true` | Muestra los íconos. |
+| `escala` | `1.0` | Tamaño de los íconos (0.5 a 2.0). En `recibido` se suma al tamaño de GUI, como la hotbar; en `hecho` no depende de él: los íconos ocupan siempre la misma parte de la pantalla. |
+| `mostrar_efectividad` | `true` | Marca debilidad / resistencia / inmunidad. |
 
 ## 11. Tips generales y errores comunes
 

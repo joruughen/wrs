@@ -25,7 +25,8 @@ public class Config {
             .define("debug_info", false);
 
     private static final ForgeConfigSpec.BooleanValue MOSTRAR_REGLAS = BUILDER
-            .comment("Muestra las reglas por damage type (\"damage_types\" del datapack) en Jade y en el tooltip de los ítems")
+            .comment("Muestra las reglas por damage type (\"damage_types\" del datapack) en el tooltip de los ítems")
+            .comment("(en Jade se controla aparte, en ews-client.toml: [jade] mostrar_reglas_damage_type)")
             .comment("default: true")
             .define("mostrar_reglas_damage_type", true);
 
@@ -38,6 +39,7 @@ public class Config {
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event) {
+        if (event.getConfig().getSpec() != SPEC) return;
         detalles = DETALLES.get();
         debugDamage = DEBUG_DAMAGE.get();
         debugInfo = DEBUG_INFO.get();

@@ -631,9 +631,55 @@ File `config/ews-common.toml`:
 | `detalles` | `false` | In Jade, shows the attribute name next to the number (not just the icon). |
 | `debug_damage` | `false` | Shows in chat the calculation of each hit: initial damage, damage per element (only the non-zero ones) and final damage. |
 | `debug_info` | `false` | Shows in chat the data of each hit: damage type, attacker/target and which profile/rule was used (including `weapon_mode`, e.g. `minecraft:wither_skeleton [weapon_mode=share, x0.50]`). Both can be enabled at once. |
-| `mostrar_reglas_damage_type` | `true` | Shows per-damage-type rules in Jade (`On magic damage:` below the mob's damage/resistances) and in item tooltips. Set it to `false` to hide them (the rules still work). |
+| `mostrar_reglas_damage_type` | `true` | Shows per-damage-type rules in item tooltips. Set it to `false` to hide them (the rules still work). Jade has its own option, in `ews-client.toml` (see below). |
 
-In Jade, without holding the key you see the default damage and the **attack** rules; holding the "Show Defenses" key you see resistances/weaknesses and the **resistance** rules.
+In Jade, without holding the key you see the mob's default damage; holding the "Show Defenses" key you see its resistances/weaknesses. By default Jade shows only that general configuration; per-damage-type rules can be added with `[jade]` in `ews-client.toml`.
+
+### Icons and damage HUD (`ews-client.toml`)
+
+File `config/ews-client.toml` (client only: each player picks their own). Changes apply when you save the file, no restart needed.
+
+**`[jade]`**:
+
+| Option | Default | What it does |
+|---|---|---|
+| `mostrar_reglas_damage_type` | `false` | On top of the mob's general configuration, shows its per-damage-type rules (`On magic damage:` below the damage/resistances) and its `weapon_mode`: **attack** rules without holding the key and **resistance** rules while holding it. The rules work the same even when hidden. |
+
+**`[iconos]`**: each element has the id of the **effect** whose texture is used as its icon, in Jade and in the damage HUD. `neutral` is the icon for damage with no element. Any effect works, including from other mods (`"modid:effect"`); without `modid:`, `minecraft:` is assumed. If the effect doesn't exist, the default icon is used.
+
+```toml
+[iconos_jade]
+	slash = "minecraft:strength"
+	strike = "minecraft:mining_fatigue"
+	pierce = "minecraft:jump_boost"
+	fire = "minecraft:fire_resistance"
+	ice = "minecraft:levitation"
+	lightning = "minecraft:glowing"
+	nature = "minecraft:luck"
+	aqua = "minecraft:water_breathing"
+	evocation = "minecraft:bad_omen"
+	holy = "minecraft:invisibility"
+	blood = "minecraft:instant_damage"
+	ender = "minecraft:night_vision"
+	eldritch = "minecraft:darkness"
+	neutral = "minecraft:resistance"
+```
+
+**Damage HUD**: when you **take** damage, the icon of each element in the hit rises to the right of the hotbar, swaying slightly and fading out.
+- Every element with an attack percentage in the hit shows up, plus the **neutral** icon if part of the hit (or all of it, as in a fall) has no element. If a hit has several, they come out staggered, from most to least damage; their size depends on how much of the hit each one took.
+- **Effectiveness**: the icon size depends on your resistance to that element. With no resistance it has its normal size; with a **weakness** it gradually grows up to x1.5 at -50 resistance (and bounces more), and with a **resistance** it shrinks down to x0.5 at +50 (and looks dimmer). An **immunity** (resistance of 100 or more) shows it grey and short-lived.
+- If the same icon comes out again almost at once (for example, several hits of the same element in a row), the existing one pulses instead of repeating.
+- It's placed according to the hotbar, the offhand slot (if you're left-handed) and the attack indicator, and adapts to the GUI scale and any resolution. If you have **subtitles** on, they share the bottom-right corner.
+
+When you **deal** damage (also with your arrows, tridents and other projectiles), the icons of the hit come out of the center of the mob you hit, like the damage numbers in many RPGs. They're drawn in front of everything, so you see them even through blocks or other entities, and they shrink with distance like a particle, without becoming unreadable far away. They rise straight up, fade out and last less than the ones for damage taken. The elements of one hit come out together, in a row. Effectiveness is marked the same way, but based on the mob's resistances.
+
+Each HUD has its own section, so they're configured separately: `[hud.recibido]` (damage you take) and `[hud.hecho]` (damage you deal). Both have the same options:
+
+| Option | Default | What it does |
+|---|---|---|
+| `mostrar` | `true` | Shows the icons. |
+| `escala` | `1.0` | Icon size (0.5 to 2.0). In `recibido` it's on top of the GUI scale, like the hotbar; in `hecho` it doesn't depend on it: the icons always take up the same share of the screen. |
+| `mostrar_efectividad` | `true` | Marks weakness / resistance / immunity. |
 
 ## 11. General tips and common mistakes
 

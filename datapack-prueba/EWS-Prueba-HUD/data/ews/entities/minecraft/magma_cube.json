@@ -1,0 +1,11 @@
+{
+  "damage_types": [
+    {
+      "types": ["minecraft:mob_attack"],
+      "modifiers": [
+        { "attribute": "fire", "value": 50 },
+        { "attribute": "strike", "value": 50 }
+      ]
+    }
+  ]
+}

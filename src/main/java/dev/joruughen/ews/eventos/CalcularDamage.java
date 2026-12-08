@@ -5,6 +5,7 @@ import dev.joruughen.ews.atributos.Elemento;
 import dev.joruughen.ews.atributos.PerfilElemental;
 import dev.joruughen.ews.data.DamageTypeData;
 import dev.joruughen.ews.data.DataLoaderEvent;
+import dev.joruughen.ews.network.IconosDamagePacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
@@ -14,7 +15,10 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 @Mod.EventBusSubscriber(
@@ -55,6 +59,9 @@ public class CalcularDamage {
         } else if (dataDamage != null) {
             ataque = PerfilElemental.desdeDamageType(dataDamage, damagetype);
         } else {
+            // Sin perfil (caída, cactus, mobs sin datos...): todo el golpe es neutral
+            IconosDamagePacket.enviar(victima, source.getEntity(), List.of(
+                    new IconosDamagePacket.Entrada(IconosDamagePacket.NEUTRAL, 1f, IconosDamagePacket.Efectividad.NORMAL, 0f)));
             return;
         }
 
@@ -74,14 +81,39 @@ public class CalcularDamage {
 
         // Si el perfil de ataque no llega a 100, el resto del golpe entra como daño sin tipo (sin resistencias)
         double atributosMinimos = 100 - ataque.total();
-        if (atributosMinimos > 0) {
-            damageModificado = damageModificado + (damageOriginal * (atributosMinimos / 100));
-        }
+        double damageSinTipo = atributosMinimos > 0 ? damageOriginal * (atributosMinimos / 100) : 0;
+        damageModificado += damageSinTipo;
 
         event.setAmount((float) damageModificado);
 
+        IconosDamagePacket.enviar(victima, source.getEntity(),
+                entradasIconos(ataque, resistencia, desglose, damageNeutro + damageSinTipo, damageOriginal));
+
         MostrarCalculo.obtenerDatos(damageOriginal, desglose, damageNeutro, damageModificado, damagetype, atacante, victima,
                 ataque.descripcion(), resistencia.descripcion(), armaGuardada != null ? armaGuardada.arma() : null);
+    }
+
+    // Un elemento aparece si tiene % de ataque en el golpe (aunque la víctima lo anule: se muestra como inmune).
+    // Ordenadas de mayor a menor daño.
+    private static List<IconosDamagePacket.Entrada> entradasIconos(PerfilElemental.Resultado ataque, PerfilElemental.Resultado resistencia,
+                                                                   Map<Elemento, Double> desglose, double damageNeutral, float damageOriginal) {
+        List<IconosDamagePacket.Entrada> entradas = new ArrayList<>();
+        float base = damageOriginal > 0 ? damageOriginal : 1;
+
+        for (Elemento elemento : Elemento.values()) {
+            if (ataque.valor(elemento) <= 0) continue;
+            entradas.add(new IconosDamagePacket.Entrada((byte) elemento.ordinal(),
+                    (float) (desglose.get(elemento) / base),
+                    IconosDamagePacket.Efectividad.de(resistencia.valor(elemento)),
+                    (float) resistencia.valor(elemento)));
+        }
+        if (damageNeutral > 0) {
+            entradas.add(new IconosDamagePacket.Entrada(IconosDamagePacket.NEUTRAL, (float) (damageNeutral / base),
+                    IconosDamagePacket.Efectividad.NORMAL, 0f));
+        }
+
+        entradas.sort(Comparator.comparingDouble(IconosDamagePacket.Entrada::fraccion).reversed());
+        return entradas;
     }
 
     public static double calcularDamage(double ataqueValor, double defensaValor, float damageOriginal) {
