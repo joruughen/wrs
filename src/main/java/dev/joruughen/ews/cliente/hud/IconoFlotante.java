@@ -1,10 +1,8 @@
 package dev.joruughen.ews.cliente.hud;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import dev.joruughen.ews.cliente.IconosEfecto;
+import dev.joruughen.ews.cliente.IconoElemento;
 import dev.joruughen.ews.network.IconosDamagePacket.Efectividad;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
 
 /**
@@ -18,8 +16,6 @@ class IconoFlotante {
     private static final int DURACION_PULSO = 5;
     /** Fracción de la vida a partir de la cual el ícono empieza a desvanecerse. */
     private static final float INICIO_FADE = 0.35f;
-    /** Lado de la textura de un efecto; el ícono se dibuja en este espacio y se escala. */
-    private static final int L = 18;
 
     final byte icono;
     private final float fraccion;
@@ -119,15 +115,7 @@ class IconoFlotante {
 
         if (alpha <= 0.01f) return;
 
-        TextureAtlasSprite sprite = IconosEfecto.sprite(IconosEfecto.efecto(icono));
-        float escalaSprite = tamano * escala / L;
-
-        PoseStack pose = g.pose();
-        pose.pushPose();
-        pose.translate(x, y, 0);
-        pose.scale(escalaSprite, escalaSprite, 1f);
-        g.blit(-L / 2, -L / 2, 0, L, L, sprite, color, color, color, alpha);
-        pose.popPose();
+        IconoElemento.de(icono).dibujar(g, x, y, tamano * escala, color, alpha);
     }
 
     private static float easeOutBack(float t, float s) {

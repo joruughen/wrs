@@ -5,6 +5,7 @@ import dev.joruughen.ews.atributos.Atributos;
 import dev.joruughen.ews.data.DataLoaderEvent;
 import dev.joruughen.ews.network.DataSyncPacket;
 import dev.joruughen.ews.network.IconosDamagePacket;
+import dev.joruughen.ews.network.PreferenciasDebugPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
@@ -17,9 +18,12 @@ import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 import org.slf4j.Logger;
+
+import java.util.Optional;
 
 @Mod(Ews.MODID)
 public class Ews {
@@ -27,7 +31,7 @@ public class Ews {
     public static final String MODID = "ews";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final String PROTOCOL_VERSION = "1.1";
+    private static final String PROTOCOL_VERSION = "1.2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -45,13 +49,14 @@ public class Ews {
         Atributos.register(modEventBus);
         MinecraftForge.EVENT_BUS.register(DataLoaderEvent.class);
 
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ConfigCliente.SPEC);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         CHANNEL.registerMessage(0, DataSyncPacket.class, DataSyncPacket::encode, DataSyncPacket::decode, DataSyncPacket::handle);
         CHANNEL.registerMessage(1, IconosDamagePacket.class, IconosDamagePacket::encode, IconosDamagePacket::decode, IconosDamagePacket::handle);
+        CHANNEL.registerMessage(2, PreferenciasDebugPacket.class, PreferenciasDebugPacket::encode, PreferenciasDebugPacket::decode,
+                PreferenciasDebugPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     @SubscribeEvent

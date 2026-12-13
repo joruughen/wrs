@@ -1,10 +1,10 @@
 package dev.joruughen.ews.compatibilidad.jade;
 
-import dev.joruughen.ews.Config;
 import dev.joruughen.ews.ConfigCliente;
 import dev.joruughen.ews.Ews;
 import dev.joruughen.ews.atributos.Atributos;
 import dev.joruughen.ews.atributos.Elemento;
+import dev.joruughen.ews.cliente.IconoElemento;
 import dev.joruughen.ews.data.AtributosDataType;
 import dev.joruughen.ews.data.Modificador;
 import dev.joruughen.ews.data.ModoArma;
@@ -16,7 +16,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -47,7 +46,7 @@ public enum WRSEntityComponentProvider implements IEntityComponentProvider, ISer
 
             for (Elemento elemento : Elemento.values()) {
                 addTooltipAtributo(iTooltip, entityAccessor, "ews.tooltip.damage",
-                        Ews.MODID + ".value." + elemento.id(), elemento.displayName(), elemento.icono(), true);
+                        Ews.MODID + ".value." + elemento.id(), elemento.displayName(), IconoElemento.de(elemento), true);
             }
 
             contador = 0;
@@ -59,7 +58,7 @@ public enum WRSEntityComponentProvider implements IEntityComponentProvider, ISer
             // Resistencias
             for (Elemento elemento : Elemento.values()) {
                 addTooltipAtributo(iTooltip, entityAccessor, "ews.tooltip.resist",
-                        Ews.MODID + ".value." + elemento.id() + "_resist", elemento.displayName() + " Resist", elemento.icono(), true);
+                        Ews.MODID + ".value." + elemento.id() + "_resist", elemento.displayName() + " Resist", IconoElemento.de(elemento), true);
             }
 
             contador = 0;
@@ -67,7 +66,7 @@ public enum WRSEntityComponentProvider implements IEntityComponentProvider, ISer
             // Debilidades
             for (Elemento elemento : Elemento.values()) {
                 addTooltipAtributo(iTooltip, entityAccessor, "ews.tooltip.weak",
-                        Ews.MODID + ".value." + elemento.id() + "_resist", elemento.displayName() + " Resist", elemento.icono(), false);
+                        Ews.MODID + ".value." + elemento.id() + "_resist", elemento.displayName() + " Resist", IconoElemento.de(elemento), false);
             }
 
             contador = 0;
@@ -111,7 +110,7 @@ public enum WRSEntityComponentProvider implements IEntityComponentProvider, ISer
                 int valor = (int) modificador.valor();
                 if (valor == 0) continue;
 
-                IElement icon = new EffectIconElement(elemento.icono()).size(new Vec2(10, 14)).translate(new Vec2(-3, -3));
+                IElement icon = new IconoElement(IconoElemento.de(elemento)).size(new Vec2(10, 14)).translate(new Vec2(-3, -3));
                 if (columna % 3 == 0) {
                     iTooltip.add(icon);
                 } else {
@@ -147,12 +146,12 @@ public enum WRSEntityComponentProvider implements IEntityComponentProvider, ISer
     }
 
     // positivo = true: muestra daño/resistencia (valor > 0, color azul). positivo = false: muestra debilidades (valor < 0, color rojo).
-    private void addTooltipAtributo(ITooltip iTooltip, EntityAccessor entityAccessor, String headerKey, String translationKey, String serverData, MobEffect efecto, boolean positivo) {
+    private void addTooltipAtributo(ITooltip iTooltip, EntityAccessor entityAccessor, String headerKey, String translationKey, String serverData, IconoElemento icono, boolean positivo) {
         int valor = (int) entityAccessor.getServerData().getDouble(serverData);
 
         if (positivo ? valor <= 0 : valor >= 0) return;
 
-        IElement icon = new EffectIconElement(efecto).size(new Vec2(10, 14)).translate(new Vec2(-3, -3));
+        IElement icon = new IconoElement(icono).size(new Vec2(10, 14)).translate(new Vec2(-3, -3));
 
         if (contador == 0) {
             iTooltip.add(Component.literal(" ").append(Component.translatable(headerKey).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x00FF00)))));
@@ -174,7 +173,7 @@ public enum WRSEntityComponentProvider implements IEntityComponentProvider, ISer
     }
 
     private Component valorComponent(String translationKey, int valor, int colorRgb) {
-        return Config.detalles
+        return ConfigCliente.jadeDetalles
                 ? Component.translatable(translationKey, Component.literal(String.valueOf(valor)).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(colorRgb))))
                 : Component.literal(sinDetalles(translationKey, valor)).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(colorRgb)));
     }

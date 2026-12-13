@@ -1,6 +1,6 @@
 package dev.joruughen.ews.cliente;
 
-import dev.joruughen.ews.Config;
+import dev.joruughen.ews.ConfigCliente;
 import dev.joruughen.ews.Ews;
 import dev.joruughen.ews.atributos.Atributos;
 import dev.joruughen.ews.atributos.Elemento;
@@ -54,7 +54,7 @@ public class AgregarTooltip {
             agregarAtributo(event, modificador);
         }
 
-        if (Config.mostrarReglas) {
+        if (ConfigCliente.tooltipReglas) {
             for (ReglaDamageType regla : resultado.damageTypes()) {
                 agregarRegla(event, regla);
             }

@@ -11,7 +11,7 @@
 7. [Reglas por damage type (`"damage_types"` dentro de una entidad o ítem)](#7-reglas-por-damage-type-damage_types-dentro-de-una-entidad-o-ítem)
 8. [Cómo encontrar el damage type de un ataque (vanilla y otros mods)](#8-cómo-encontrar-el-damage-type-de-un-ataque-vanilla-y-otros-mods)
 9. [Orden de prioridad completo](#9-orden-de-prioridad-completo)
-10. [Configuración del mod (`ews-common.toml`)](#10-configuración-del-mod-ews-commontoml)
+10. [Configuración del mod (`ews-client.toml`)](#10-configuración-del-mod-ews-clienttoml)
 11. [Tips generales y errores comunes](#11-tips-generales-y-errores-comunes)
 
 ---
@@ -555,7 +555,7 @@ Cuando el evocador recibe daño mágico, `fire_resist` pasa de 10 a 60 y `evocat
 
 ### 8.1 Con el modo debug (la forma más fácil, sirve para cualquier mod)
 
-1. Abrí `config/ews-common.toml` y poné `debug_info = true` (y `debug_damage = true` si además querés ver los números).
+1. Abrí `config/ews-client.toml` y, en `[debug]`, poné `debug_info = true` (y `debug_damage = true` si además querés ver los números). En un servidor, cada jugador lo activa en su propia config.
 2. Entrá al mundo y dejá que el mob te pegue (o pegale vos).
 3. En el chat aparece `Tipo de Daño: <id>` (ese es el id que va en `types`), `Atacante: <mob>`, y qué perfil se usó (`Perfil de ataque` / `Perfil de resistencia`: `default`, o la regla que se aplicó). Si el golpe vino de un proyectil tuyo, también `Arma guardada (proyectil): <ítem>` (7.5).
 
@@ -622,47 +622,54 @@ Para cada golpe:
 
 **Resistencias de la víctima**: siempre su perfil (regla de la entidad para ese damage type o, si no, el default) + su equipo (con las reglas de cada pieza).
 
-## 10. Configuración del mod (`ews-common.toml`)
+## 10. Configuración del mod (`ews-client.toml`)
 
-Archivo `config/ews-common.toml`:
+Archivo `config/ews-client.toml`. Es del **cliente**: cada jugador elige la suya, también en un servidor. Los cambios se aplican al guardar el archivo, sin reiniciar ni salir del mundo. El mod ya no usa `ews-common.toml`: si te quedó de una versión anterior, podés borrarlo.
 
-| Opción | Default | Qué hace |
-|---|---|---|
-| `detalles` | `false` | En Jade muestra el nombre del atributo junto al número (no solo el ícono). |
-| `debug_damage` | `false` | Muestra en el chat el cálculo de cada golpe: daño inicial, daño de cada elemento (solo los que no son 0) y daño final. |
-| `debug_info` | `false` | Muestra en el chat los datos de cada golpe: damage type, atacante/objetivo y qué perfil/regla se usó (incluido `weapon_mode`, ej. `minecraft:wither_skeleton [weapon_mode=share, x0.50]`). Se pueden activar las dos a la vez. |
-| `mostrar_reglas_damage_type` | `true` | Muestra las reglas por damage type en el tooltip de los ítems. Ponelo en `false` para ocultarlas (las reglas siguen funcionando). En Jade se controla aparte, en `ews-client.toml` (ver abajo). |
-
-En Jade, sin apretar la tecla se ven los daños por defecto del mob; apretando la tecla de "Mostrar Defensas" se ven sus resistencias/debilidades. Por defecto Jade muestra solo esa configuración general; las reglas por damage type se pueden sumar con `[jade]` en `ews-client.toml`.
-
-### Íconos y HUD de daño (`ews-client.toml`)
-
-Archivo `config/ews-client.toml` (solo del cliente: cada jugador elige los suyos). Los cambios se aplican al guardar el archivo, sin reiniciar.
-
-**`[jade]`**:
+**`[debug]`**: mensajes en el chat sobre los golpes que das y recibís. Los calcula el servidor, pero cada jugador elige si los ve (tu cliente le avisa al servidor al entrar al mundo y cada vez que cambiás la config), y solo los ve él.
 
 | Opción | Default | Qué hace |
 |---|---|---|
-| `mostrar_reglas_damage_type` | `false` | Además de la configuración general del mob, muestra sus reglas por damage type (`Con daño magic:` debajo de los daños/resistencias) y su `weapon_mode`: las de **ataque** sin apretar la tecla y las de **resistencia** apretándola. Las reglas funcionan igual aunque no se muestren. |
+| `debug_damage` | `false` | Muestra el cálculo de cada golpe: daño inicial, daño de cada elemento (solo los que no son 0) y daño final. |
+| `debug_info` | `false` | Muestra los datos de cada golpe: damage type, atacante/objetivo y qué perfil/regla se usó (incluido `weapon_mode`, ej. `minecraft:wither_skeleton [weapon_mode=share, x0.50]`). Se pueden activar las dos a la vez. |
 
-**`[iconos]`**: cada elemento tiene el id del **efecto** cuya textura se usa como su ícono, en Jade y en el HUD de daño. `neutral` es el ícono del daño sin elemento. Vale cualquier efecto, también de otros mods (`"modid:efecto"`); sin `modid:` se asume `minecraft:`. Si el efecto no existe se usa el ícono por defecto.
+**`[jade]`**: sin apretar la tecla, Jade muestra los daños por defecto del mob; apretando la tecla de "Mostrar Defensas", sus resistencias/debilidades.
+
+| Opción | Default | Qué hace |
+|---|---|---|
+| `detalles` | `false` | Muestra el nombre del atributo junto al número (no solo el ícono). |
+| `mostrar_reglas_damage_type` | `false` | Además de esa configuración general del mob, muestra sus reglas por damage type (`Con daño magic:` debajo de los daños/resistencias) y su `weapon_mode`: las de **ataque** sin apretar la tecla y las de **resistencia** apretándola. Las reglas funcionan igual aunque no se muestren. |
+
+**`[tooltips]`**:
+
+| Opción | Default | Qué hace |
+|---|---|---|
+| `mostrar_reglas_damage_type` | `true` | Muestra las reglas por damage type en el tooltip de los ítems. Ponelo en `false` para ocultarlas (las reglas siguen funcionando). |
+
+**`[iconos]`**: el ícono de cada elemento, en Jade y en el HUD de daño. `neutral` es el ícono del daño sin elemento. Puede ser la textura de un **efecto** o un **ítem**, y como un efecto y un ítem pueden llamarse igual, se escribe con un prefijo:
+
+- `"effect:minecraft:speed"`: la textura del efecto Speed.
+- `"item:minecraft:blaze_rod"`: el ítem Blaze Rod, dibujado como en el inventario (también bloques, por ejemplo `"item:minecraft:magma_block"`).
+- Sin prefijo (`"minecraft:speed"`) se toma como efecto, como en versiones anteriores.
+
+Vale cualquier efecto o ítem, también de otros mods (`"item:modid:item"`); sin `modid:` se asume `minecraft:`. Si no existe se usa el ícono por defecto.
 
 ```toml
-[iconos_jade]
-	slash = "minecraft:strength"
-	strike = "minecraft:mining_fatigue"
-	pierce = "minecraft:jump_boost"
-	fire = "minecraft:fire_resistance"
-	ice = "minecraft:levitation"
-	lightning = "minecraft:glowing"
-	nature = "minecraft:luck"
-	aqua = "minecraft:water_breathing"
-	evocation = "minecraft:bad_omen"
-	holy = "minecraft:invisibility"
-	blood = "minecraft:instant_damage"
-	ender = "minecraft:night_vision"
-	eldritch = "minecraft:darkness"
-	neutral = "minecraft:resistance"
+[iconos]
+	slash = "effect:minecraft:strength"
+	strike = "effect:minecraft:mining_fatigue"
+	pierce = "effect:minecraft:jump_boost"
+	fire = "effect:minecraft:fire_resistance"
+	ice = "effect:minecraft:levitation"
+	lightning = "effect:minecraft:glowing"
+	nature = "effect:minecraft:luck"
+	aqua = "effect:minecraft:water_breathing"
+	evocation = "effect:minecraft:bad_omen"
+	holy = "effect:minecraft:invisibility"
+	blood = "effect:minecraft:instant_damage"
+	ender = "effect:minecraft:night_vision"
+	eldritch = "effect:minecraft:darkness"
+	neutral = "effect:minecraft:resistance"
 ```
 
 **HUD de daño**: al **recibir** daño, el ícono de cada elemento del golpe sube a la derecha de la hotbar, ondulando levemente y desvaneciéndose.

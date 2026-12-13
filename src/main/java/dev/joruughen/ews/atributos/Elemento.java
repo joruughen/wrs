@@ -1,11 +1,7 @@
 package dev.joruughen.ews.atributos;
 
-import dev.joruughen.ews.ConfigCliente;
 import dev.joruughen.ews.data.AtributosData;
 import net.minecraft.ChatFormatting;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.function.Function;
 
@@ -56,15 +52,8 @@ public enum Elemento {
         return valorEn.apply(data);
     }
 
-    /** Id del efecto cuyo ícono representa al elemento en Jade si la config del cliente no dice otra cosa. */
+    /** Id del efecto cuyo ícono representa al elemento si la config del cliente no dice otra cosa. */
     public String efectoPorDefecto() {
         return efectoPorDefecto;
-    }
-
-    /** Efecto cuyo ícono representa al elemento en Jade: el de la config del cliente o, si no existe, el por defecto. */
-    public MobEffect icono() {
-        ResourceLocation configurado = ConfigCliente.iconoDe(this);
-        MobEffect efecto = configurado != null ? ForgeRegistries.MOB_EFFECTS.getValue(configurado) : null;
-        return efecto != null ? efecto : ForgeRegistries.MOB_EFFECTS.getValue(new ResourceLocation(efectoPorDefecto));
     }
 }

@@ -11,7 +11,7 @@
 7. [Per-damage-type rules (`"damage_types"` inside an entity or item)](#7-per-damage-type-rules-damage_types-inside-an-entity-or-item)
 8. [Finding the damage type of an attack (vanilla and other mods)](#8-finding-the-damage-type-of-an-attack-vanilla-and-other-mods)
 9. [Full priority order](#9-full-priority-order)
-10. [Mod configuration (`ews-common.toml`)](#10-mod-configuration-ews-commontoml)
+10. [Mod configuration (`ews-client.toml`)](#10-mod-configuration-ews-clienttoml)
 11. [General tips and common mistakes](#11-general-tips-and-common-mistakes)
 
 ---
@@ -555,7 +555,7 @@ When the evoker takes magic damage, `fire_resist` goes from 10 to 60 and `evocat
 
 ### 8.1 With debug mode (the easiest way, works with any mod)
 
-1. Open `config/ews-common.toml` and set `debug_info = true` (and `debug_damage = true` if you also want the numbers).
+1. Open `config/ews-client.toml` and, under `[debug]`, set `debug_info = true` (and `debug_damage = true` if you also want the numbers). On a server, each player turns it on in their own config.
 2. Join the world and let the mob hit you (or hit it yourself).
 3. The chat shows `Damage Type: <id>` (that's the id that goes in `types`), `Attacker: <mob>`, and which profile was used (`Attack profile` / `Resist profile`: `default`, or the rule that was applied). If the hit came from one of your projectiles, also `Saved weapon (projectile): <item>` (7.5).
 
@@ -622,47 +622,54 @@ For each hit:
 
 **Victim's resistances**: always its profile (the entity's rule for that damage type or, if none, the default) + its equipment (with each piece's rules).
 
-## 10. Mod configuration (`ews-common.toml`)
+## 10. Mod configuration (`ews-client.toml`)
 
-File `config/ews-common.toml`:
+File `config/ews-client.toml`. It's **client-side**: each player picks their own, also on a server. Changes apply when you save the file, no restart or rejoin needed. The mod no longer uses `ews-common.toml`: if one is left over from an older version, you can delete it.
 
-| Option | Default | What it does |
-|---|---|---|
-| `detalles` | `false` | In Jade, shows the attribute name next to the number (not just the icon). |
-| `debug_damage` | `false` | Shows in chat the calculation of each hit: initial damage, damage per element (only the non-zero ones) and final damage. |
-| `debug_info` | `false` | Shows in chat the data of each hit: damage type, attacker/target and which profile/rule was used (including `weapon_mode`, e.g. `minecraft:wither_skeleton [weapon_mode=share, x0.50]`). Both can be enabled at once. |
-| `mostrar_reglas_damage_type` | `true` | Shows per-damage-type rules in item tooltips. Set it to `false` to hide them (the rules still work). Jade has its own option, in `ews-client.toml` (see below). |
-
-In Jade, without holding the key you see the mob's default damage; holding the "Show Defenses" key you see its resistances/weaknesses. By default Jade shows only that general configuration; per-damage-type rules can be added with `[jade]` in `ews-client.toml`.
-
-### Icons and damage HUD (`ews-client.toml`)
-
-File `config/ews-client.toml` (client only: each player picks their own). Changes apply when you save the file, no restart needed.
-
-**`[jade]`**:
+**`[debug]`**: chat messages about the hits you deal and take. The server computes them, but each player chooses whether to see them (your client tells the server when you join and whenever you change the config), and only that player sees them.
 
 | Option | Default | What it does |
 |---|---|---|
-| `mostrar_reglas_damage_type` | `false` | On top of the mob's general configuration, shows its per-damage-type rules (`On magic damage:` below the damage/resistances) and its `weapon_mode`: **attack** rules without holding the key and **resistance** rules while holding it. The rules work the same even when hidden. |
+| `debug_damage` | `false` | Shows the calculation of each hit: initial damage, damage per element (only non-zero ones) and final damage. |
+| `debug_info` | `false` | Shows the data of each hit: damage type, attacker/target and which profile/rule was used (including `weapon_mode`, e.g. `minecraft:wither_skeleton [weapon_mode=share, x0.50]`). Both can be on at the same time. |
 
-**`[iconos]`**: each element has the id of the **effect** whose texture is used as its icon, in Jade and in the damage HUD. `neutral` is the icon for damage with no element. Any effect works, including from other mods (`"modid:effect"`); without `modid:`, `minecraft:` is assumed. If the effect doesn't exist, the default icon is used.
+**`[jade]`**: without holding the key, Jade shows the mob's default damage; holding the "Show Defenses" key, its resistances/weaknesses.
+
+| Option | Default | What it does |
+|---|---|---|
+| `detalles` | `false` | Shows the attribute name next to the number (not just the icon). |
+| `mostrar_reglas_damage_type` | `false` | On top of that general configuration, shows the mob's per-damage-type rules (`On magic damage:` below the damage/resistances) and its `weapon_mode`: **attack** rules without holding the key and **resistance** rules while holding it. The rules work the same even when hidden. |
+
+**`[tooltips]`**:
+
+| Option | Default | What it does |
+|---|---|---|
+| `mostrar_reglas_damage_type` | `true` | Shows per-damage-type rules in item tooltips. Set it to `false` to hide them (the rules still work). |
+
+**`[iconos]`**: the icon of each element, in Jade and in the damage HUD. `neutral` is the icon for damage with no element. It can be the texture of an **effect** or an **item**, and since an effect and an item can share a name, you write it with a prefix:
+
+- `"effect:minecraft:speed"`: the Speed effect texture.
+- `"item:minecraft:blaze_rod"`: the Blaze Rod item, drawn like in the inventory (blocks work too, e.g. `"item:minecraft:magma_block"`).
+- Without a prefix (`"minecraft:speed"`) it's taken as an effect, like in older versions.
+
+Any effect or item works, including from other mods (`"item:modid:item"`); without `modid:`, `minecraft:` is assumed. If it doesn't exist, the default icon is used.
 
 ```toml
-[iconos_jade]
-	slash = "minecraft:strength"
-	strike = "minecraft:mining_fatigue"
-	pierce = "minecraft:jump_boost"
-	fire = "minecraft:fire_resistance"
-	ice = "minecraft:levitation"
-	lightning = "minecraft:glowing"
-	nature = "minecraft:luck"
-	aqua = "minecraft:water_breathing"
-	evocation = "minecraft:bad_omen"
-	holy = "minecraft:invisibility"
-	blood = "minecraft:instant_damage"
-	ender = "minecraft:night_vision"
-	eldritch = "minecraft:darkness"
-	neutral = "minecraft:resistance"
+[iconos]
+	slash = "effect:minecraft:strength"
+	strike = "effect:minecraft:mining_fatigue"
+	pierce = "effect:minecraft:jump_boost"
+	fire = "effect:minecraft:fire_resistance"
+	ice = "effect:minecraft:levitation"
+	lightning = "effect:minecraft:glowing"
+	nature = "effect:minecraft:luck"
+	aqua = "effect:minecraft:water_breathing"
+	evocation = "effect:minecraft:bad_omen"
+	holy = "effect:minecraft:invisibility"
+	blood = "effect:minecraft:instant_damage"
+	ender = "effect:minecraft:night_vision"
+	eldritch = "effect:minecraft:darkness"
+	neutral = "effect:minecraft:resistance"
 ```
 
 **Damage HUD**: when you **take** damage, the icon of each element in the hit rises to the right of the hotbar, swaying slightly and fading out.

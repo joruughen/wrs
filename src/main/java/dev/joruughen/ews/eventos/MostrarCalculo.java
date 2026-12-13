@@ -1,6 +1,5 @@
 package dev.joruughen.ews.eventos;
 
-import dev.joruughen.ews.Config;
 import dev.joruughen.ews.Ews;
 import dev.joruughen.ews.atributos.Elemento;
 import net.minecraft.ChatFormatting;
@@ -38,23 +37,22 @@ public class MostrarCalculo {
     @SubscribeEvent
     public static void onLivingHurt(LivingDamageEvent event) {
 
-        if (Config.debugDamage || Config.debugInfo) {
-            if (event.getSource().getEntity() instanceof ServerPlayer atacante) {
-                mostrar(atacante, false);
-            }
+        // Cada jugador elige en su config del cliente qué mensajes ver (PreferenciasDebug)
+        if (event.getSource().getEntity() instanceof ServerPlayer atacante) {
+            mostrar(atacante, false);
+        }
 
-            if (event.getEntity() instanceof ServerPlayer victima) {
+        if (event.getEntity() instanceof ServerPlayer victima) {
 
-                if (damageOriginal == 0) {
-                    if (Config.debugInfo) {
-                        String noDataType = new ResourceLocation(event.getSource().getMsgId().toLowerCase(Locale.ROOT)).toString();
+            if (damageOriginal == 0) {
+                if (PreferenciasDebug.info(victima)) {
+                    String noDataType = new ResourceLocation(event.getSource().getMsgId().toLowerCase(Locale.ROOT)).toString();
 
-                        victima.sendSystemMessage(Component.translatable(Ews.MODID + ".no_data", noDataType)
-                                .withStyle(ChatFormatting.WHITE));
-                    }
-                } else {
-                    mostrar(victima, true);
+                    victima.sendSystemMessage(Component.translatable(Ews.MODID + ".no_data", noDataType)
+                            .withStyle(ChatFormatting.WHITE));
                 }
+            } else {
+                mostrar(victima, true);
             }
         }
 
@@ -72,7 +70,7 @@ public class MostrarCalculo {
     }
 
     private static void mostrar(ServerPlayer jugador, boolean esVictima) {
-        if (Config.debugDamage) {
+        if (PreferenciasDebug.damage(jugador)) {
             mensaje(jugador, Ews.MODID + ".initial_damage", damageOriginal, ChatFormatting.GREEN);
             for (Elemento elemento : Elemento.values()) {
                 double valor = desglose.getOrDefault(elemento, 0.0);
@@ -86,7 +84,7 @@ public class MostrarCalculo {
             mensaje(jugador, Ews.MODID + ".final_damage", damageModificado, ChatFormatting.GREEN);
         }
 
-        if (!Config.debugInfo) return;
+        if (!PreferenciasDebug.info(jugador)) return;
 
         jugador.sendSystemMessage(Component.translatable(Ews.MODID + ".debug.damage_type",
                         damageType != null ? damageType.toString() : "?")
