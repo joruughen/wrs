@@ -94,7 +94,7 @@ public class CalcularDamage {
     }
 
     // Un elemento aparece si tiene % de ataque en el golpe (aunque la víctima lo anule: se muestra como inmune).
-    // Ordenadas de mayor a menor daño.
+    // El neutral solo aparece si no hay ningún elemento. Ordenadas de mayor a menor daño.
     private static List<IconosDamagePacket.Entrada> entradasIconos(PerfilElemental.Resultado ataque, PerfilElemental.Resultado resistencia,
                                                                    Map<Elemento, Double> desglose, double damageNeutral, float damageOriginal) {
         List<IconosDamagePacket.Entrada> entradas = new ArrayList<>();
@@ -107,7 +107,8 @@ public class CalcularDamage {
                     IconosDamagePacket.Efectividad.de(resistencia.valor(elemento)),
                     (float) resistencia.valor(elemento)));
         }
-        if (damageNeutral > 0) {
+        // El neutral solo representa golpes sin ningún elemento: si hay alguno, el resto sin tipo no lleva ícono
+        if (entradas.isEmpty() && damageNeutral > 0) {
             entradas.add(new IconosDamagePacket.Entrada(IconosDamagePacket.NEUTRAL, (float) (damageNeutral / base),
                     IconosDamagePacket.Efectividad.NORMAL, 0f));
         }

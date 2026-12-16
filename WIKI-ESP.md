@@ -673,7 +673,7 @@ Vale cualquier efecto o ítem, también de otros mods (`"item:modid:item"`); sin
 ```
 
 **HUD de daño**: al **recibir** daño, el ícono de cada elemento del golpe sube a la derecha de la hotbar, ondulando levemente y desvaneciéndose.
-- Aparece cada elemento con porcentaje de ataque en el golpe, más el ícono **neutral** si parte del golpe (o todo, como en una caída) no tiene elemento. Si un golpe tiene varios, salen escalonados, de mayor a menor daño; el tamaño depende de cuánto del golpe se llevó cada uno.
+- Aparece cada elemento con porcentaje de ataque en el golpe, o el ícono **neutral** si el golpe no tiene ningún elemento (como una caída). El neutral nunca sale junto a otro ícono: si el golpe tiene algún elemento, la parte sin elemento no se muestra. Si un golpe tiene varios, salen escalonados, de mayor a menor daño; el tamaño depende de cuánto del golpe se llevó cada uno.
 - **Efectividad**: el tamaño del ícono depende de tu resistencia a ese elemento. Sin resistencia tiene su tamaño normal; con **debilidad** crece de a poco hasta x1.5 en -50 de resistencia (y sale con más rebote), y con **resistencia** se achica hasta x0.5 en +50 (y se ve más apagado). Una **inmunidad** (resistencia de 100 o más) lo muestra gris y breve.
 - Si el mismo ícono vuelve a salir casi a la vez (por ejemplo, varios golpes del mismo elemento seguidos), el que ya está late en vez de repetirse.
 - Se ubica según la hotbar, el slot del offhand (si sos zurdo) y el indicador de ataque, y se adapta al tamaño de GUI y a cualquier resolución. Si tenés los **subtítulos** activados, comparten la esquina inferior derecha.

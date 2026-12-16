@@ -673,7 +673,7 @@ Any effect or item works, including from other mods (`"item:modid:item"`); witho
 ```
 
 **Damage HUD**: when you **take** damage, the icon of each element in the hit rises to the right of the hotbar, swaying slightly and fading out.
-- Every element with an attack percentage in the hit shows up, plus the **neutral** icon if part of the hit (or all of it, as in a fall) has no element. If a hit has several, they come out staggered, from most to least damage; their size depends on how much of the hit each one took.
+- Every element with an attack percentage in the hit shows up, or the **neutral** icon if the hit has no element at all (as in a fall). The neutral icon never shows up next to another one: if the hit has any element, the part without an element is not shown. If a hit has several, they come out staggered, from most to least damage; their size depends on how much of the hit each one took.
 - **Effectiveness**: the icon size depends on your resistance to that element. With no resistance it has its normal size; with a **weakness** it gradually grows up to x1.5 at -50 resistance (and bounces more), and with a **resistance** it shrinks down to x0.5 at +50 (and looks dimmer). An **immunity** (resistance of 100 or more) shows it grey and short-lived.
 - If the same icon comes out again almost at once (for example, several hits of the same element in a row), the existing one pulses instead of repeating.
 - It's placed according to the hotbar, the offhand slot (if you're left-handed) and the attack indicator, and adapts to the GUI scale and any resolution. If you have **subtitles** on, they share the bottom-right corner.
