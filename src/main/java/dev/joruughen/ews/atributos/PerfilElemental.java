@@ -17,6 +17,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -66,7 +67,24 @@ public final class PerfilElemental {
         }
     }
 
+    /** Tope del perfil de ataque (y de lo que aporta una regla) salvo en player_attack. */
+    private static final double TOPE_ATAQUE = 100.0;
+
+    /**
+     * Orden en que se busca el ítem cuya regla de ataque se usa cuando no se sabe de cuál salió el golpe:
+     * mano principal, mano secundaria y armadura de arriba a abajo.
+     */
+    private static final EquipmentSlot[] JERARQUIA_SLOTS = {
+            EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
+
     private PerfilElemental() {
+    }
+
+    /** Golpe cuerpo a cuerpo de un jugador: el único ataque cuyo perfil puede pasar de 100. */
+    public static boolean esAtaqueJugador(DamageSource source) {
+        return source.is(DamageTypes.PLAYER_ATTACK);
     }
 
     /** @param armaGuardada arma con la que se lanzó el proyectil del daño (ver {@code GuardarArmaProyectil}), o null */
@@ -114,15 +132,59 @@ public final class PerfilElemental {
         return false;
     }
 
-    /** Perfil de ataque fijo de un archivo de la carpeta damage_types. */
-    public static Resultado desdeDamageType(DamageTypeData data, ResourceLocation damageType) {
+    /**
+     * Perfil de ataque fijo de un archivo de la carpeta damage_types. Salvo en player_attack, si elementos +
+     * neutral pasan de 100 se escalan proporcionalmente a 100.
+     */
+    public static Resultado desdeDamageType(DamageTypeData data, ResourceLocation damageType, DamageSource source) {
         Map<Elemento, Double> valores = new EnumMap<>(Elemento.class);
         for (Elemento elemento : Elemento.values()) {
             valores.put(elemento, elemento.valorEn(data.damage()));
         }
         double neutral = Math.max(0.0, data.damage().getNeutral());
         String descripcion = "damage_types/" + damageType + (neutral > 0 ? " [neutral]" : "");
+
+        double total = valores.values().stream().mapToDouble(valor -> Math.max(0.0, valor)).sum() + neutral;
+        if (!esAtaqueJugador(source) && total > TOPE_ATAQUE) {
+            double factor = TOPE_ATAQUE / total;
+            valores.replaceAll((elemento, valor) -> valor > 0 ? valor * factor : valor);
+            neutral *= factor;
+            descripcion += String.format(Locale.ROOT, " [tope 100, x%.2f]", factor);
+        }
         return new Resultado(valores, neutral, List.of(descripcion));
+    }
+
+    /**
+     * Slot del único ítem cuya regla de ataque se usa en este golpe (o null si ningún ítem tiene una regla de
+     * ataque que aplique en su slot). Primero el ítem del que se sabe que salió el golpe: el arma guardada del
+     * proyectil (va en la mano principal) o, si la entidad está usando un ítem (clic derecho mantenido), el de esa
+     * mano. Si ese no tiene regla, o no se sabe de dónde salió, la jerarquía {@link #JERARQUIA_SLOTS}.
+     */
+    @Nullable
+    private static EquipmentSlot slotReglaAtaque(LivingEntity entidad, Holder<DamageType> tipo, @Nullable ArmaGuardada armaGuardada, boolean ignorarArma) {
+        List<EquipmentSlot> orden = new ArrayList<>(JERARQUIA_SLOTS.length + 1);
+        if (armaGuardada != null) {
+            orden.add(EquipmentSlot.MAINHAND);
+        } else if (entidad.isUsingItem()) {
+            orden.add(entidad.getUsedItemHand() == InteractionHand.OFF_HAND ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND);
+        }
+        orden.addAll(List.of(JERARQUIA_SLOTS));
+
+        for (EquipmentSlot slot : orden) {
+            ItemStack stack = itemEn(entidad, slot, armaGuardada, ignorarArma);
+            if (stack.isEmpty()) continue;
+
+            AtributosDataType datosItem = DataLoaderEvent.datosItem(ForgeRegistries.ITEMS.getKey(stack.getItem()));
+            if (datosItem == null || datosItem.damageTypes().isEmpty()) continue;
+
+            ReglaDamageType regla = ReglaDamageType.buscar(datosItem.damageTypes(), tipo, false);
+            if (regla == null) continue;
+
+            for (Modificador modificador : regla.modifiers()) {
+                if (esDeCategoria(modificador.atributo(), false) && modificador.aplicaEnSlot(slot)) return slot;
+            }
+        }
+        return null;
     }
 
     /**
@@ -158,10 +220,13 @@ public final class PerfilElemental {
             descripcion.add(entityId + " [" + describir(reglaEntidad) + "]");
         }
 
-        // 2) Reglas de los ítems equipados: cambian solo lo que aporta ese ítem
+        // 2) Reglas de los ítems equipados: cambian solo lo que aporta ese ítem. En resistencia se usan las de
+        // todos los ítems; en ataque, la de un solo ítem (ver slotReglaAtaque), y los demás ítems con regla para
+        // este damage type no aportan ataque en este golpe.
         Set<UUID> quitar = new HashSet<>();
         List<ModificadorAplicado> agregar = new ArrayList<>();
         List<ModificadorAplicado> agregarMano = new ArrayList<>();
+        EquipmentSlot slotRegla = !resist && conservarBonos ? slotReglaAtaque(entidad, tipo, armaGuardada, ignorarArma) : null;
 
         if (conservarBonos) {
             for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -174,6 +239,22 @@ public final class PerfilElemental {
 
                 ReglaDamageType regla = ReglaDamageType.buscar(datosItem.damageTypes(), tipo, resist);
                 if (regla == null) continue;
+
+                String lugar = slot == EquipmentSlot.MAINHAND && armaGuardada != null ? slot.getName() + ", guardada" : slot.getName();
+
+                if (!resist && slotRegla != null && slot != slotRegla) {
+                    // Otro ítem con regla para este damage type que no es el elegido: no aporta nada de ataque
+                    // (ni del datapack ni de otros mods)
+                    for (ModificadorAplicado base : AgregarModificadorItem.modificadoresBase(stack, slot, false)) {
+                        if (esDeCategoria(base.idAtributo(), false)) quitar.add(base.modificador().getId());
+                    }
+                    stack.getAttributeModifiers(slot).forEach((atributo, modificador) -> {
+                        ResourceLocation idAtributo = ForgeRegistries.ATTRIBUTES.getKey(atributo);
+                        if (idAtributo != null && esDeCategoria(idAtributo, false)) quitar.add(modificador.getId());
+                    });
+                    descripcion.add(itemId + " (" + lugar + ") [ignorado: se usa la regla de " + slotRegla.getName() + "]");
+                    continue;
+                }
 
                 for (ModificadorAplicado base : AgregarModificadorItem.modificadoresBase(stack, slot, false)) {
                     if (reemplaza(regla, base.idAtributo(), resist)) {
@@ -196,7 +277,6 @@ public final class PerfilElemental {
                     if (slot == EquipmentSlot.MAINHAND) agregarMano.add(aplicado);
                 }
 
-                String lugar = slot == EquipmentSlot.MAINHAND && armaGuardada != null ? slot.getName() + ", guardada" : slot.getName();
                 descripcion.add(itemId + " (" + lugar + ") [" + describir(regla) + "]");
             }
         }
@@ -213,8 +293,10 @@ public final class PerfilElemental {
         }
         boolean ignorarBase = armaAporta && modoArma == ModoArma.WEAPON;
 
-        // 4) Valor final por elemento
+        // 4) Valor final por elemento. En ataque también se calcula "resto": el valor sin lo que aportan las reglas
+        // (la de la entidad y la del ítem elegido), para darles prioridad al aplicar el tope de 100.
         Map<Elemento, Double> valores = new EnumMap<>(Elemento.class);
+        Map<Elemento, Double> resto = new EnumMap<>(Elemento.class);
         boolean sinReglas = reglaBase == null && quitar.isEmpty() && agregar.isEmpty() && !ignorarBase
                 && armaGuardada == null && !ignorarArma;
 
@@ -240,17 +322,21 @@ public final class PerfilElemental {
 
             if (instancia == null) {
                 valores.put(elemento, 0.0);
+                resto.put(elemento, 0.0);
                 continue;
             }
             if (sinReglas) {
                 valores.put(elemento, instancia.getValue());
+                resto.put(elemento, instancia.getValue());
                 continue;
             }
 
             ResourceLocation idAtributo = ForgeRegistries.ATTRIBUTES.getKey(atributo);
             double base = ignorarBase ? 0.0 : baseConRegla(instancia.getBaseValue(), reglaBase, idAtributo, resist);
+            double baseSinRegla = ignorarBase ? 0.0 : baseSinRegla(instancia.getBaseValue(), reglaBase);
 
             List<AttributeModifier> modificadores = new ArrayList<>();
+            List<AttributeModifier> modificadoresSinRegla = new ArrayList<>();
             if (conservarBonos) {
                 Set<UUID> deManoActual = new HashSet<>();
                 for (AttributeModifier modificador : manoActual.get(atributo)) deManoActual.add(modificador.getId());
@@ -261,12 +347,27 @@ public final class PerfilElemental {
                 for (AttributeModifier modificador : manoGuardada.get(atributo)) {
                     if (!quitar.contains(modificador.getId())) modificadores.add(modificador);
                 }
+                modificadoresSinRegla.addAll(modificadores);
                 for (ModificadorAplicado aplicado : agregar) {
                     if (aplicado.atributo() == atributo) modificadores.add(aplicado.modificador());
                 }
             }
 
             valores.put(elemento, calcularValor(atributo, base, modificadores));
+            resto.put(elemento, calcularValor(atributo, baseSinRegla, modificadoresSinRegla));
+        }
+
+        // 4.5) Tope de 100 en ataque: lo que aportan las reglas nunca pasa de 100, y el perfil entero tampoco salvo
+        // en player_attack. Las reglas tienen prioridad: el resto se escala para llenar solo lo que quede libre.
+        // Una entidad con "limit_break": true no tiene tope.
+        if (!resist) {
+            if (datosEntidad != null && datosEntidad.rompeLimite()) {
+                if (valores.values().stream().mapToDouble(Double::doubleValue).sum() > TOPE_ATAQUE) {
+                    descripcion.add(entityId + " [limit_break]");
+                }
+            } else {
+                limitarAtaque(valores, resto, esAtaqueJugador(source) ? Double.POSITIVE_INFINITY : TOPE_ATAQUE, descripcion);
+            }
         }
 
         // 5) weapon_mode share: si mob + arma pasan de 100, se reparte el golpe proporcionalmente
@@ -323,6 +424,46 @@ public final class PerfilElemental {
         // las resistencias se reemplazan solo si la regla las nombra.
         if (valorRegla != null) return valorRegla;
         return resist ? base : 0.0;
+    }
+
+    /** Valor base de la entidad sin lo que aporta su regla: con "replace" en ataque, la regla reemplaza toda la base. */
+    private static double baseSinRegla(double base, ReglaDamageType regla) {
+        if (regla == null || regla.mode() == ReglaDamageType.Modo.ADD) return base;
+        return 0.0;
+    }
+
+    /**
+     * Aplica el tope al perfil de ataque. La parte de las reglas (valor - resto, por elemento) se escala a 100 si lo
+     * pasa; el resto se escala para que el total no pase de {@code maximo}.
+     */
+    private static void limitarAtaque(Map<Elemento, Double> valores, Map<Elemento, Double> resto, double maximo, List<String> descripcion) {
+        Map<Elemento, Double> deReglas = new EnumMap<>(Elemento.class);
+        Map<Elemento, Double> sinReglas = new EnumMap<>(Elemento.class);
+        double totalReglas = 0.0;
+        double totalResto = 0.0;
+        for (Elemento elemento : Elemento.values()) {
+            double valor = valores.getOrDefault(elemento, 0.0);
+            double parteRegla = Math.max(0.0, valor - resto.getOrDefault(elemento, 0.0));
+            deReglas.put(elemento, parteRegla);
+            sinReglas.put(elemento, valor - parteRegla);
+            totalReglas += parteRegla;
+            totalResto += Math.max(0.0, valor - parteRegla);
+        }
+
+        double factorReglas = totalReglas > TOPE_ATAQUE ? TOPE_ATAQUE / totalReglas : 1.0;
+        double libre = Math.max(0.0, maximo - totalReglas * factorReglas);
+        double factorResto = totalResto > libre ? libre / totalResto : 1.0;
+        if (factorReglas >= 1.0 && factorResto >= 1.0) return;
+
+        for (Elemento elemento : Elemento.values()) {
+            double parteResto = sinReglas.get(elemento);
+            valores.put(elemento, deReglas.get(elemento) * factorReglas + (parteResto > 0 ? parteResto * factorResto : parteResto));
+        }
+        if (totalReglas > 0) {
+            descripcion.add(String.format(Locale.ROOT, "tope 100 [reglas x%.2f, resto x%.2f]", factorReglas, factorResto));
+        } else {
+            descripcion.add(String.format(Locale.ROOT, "tope 100 [x%.2f]", factorResto));
+        }
     }
 
     /** Si la regla (de un ítem) reemplaza lo que ese ítem aporta a este atributo. */

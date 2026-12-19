@@ -55,6 +55,17 @@ Después, ese trozo de daño se ve afectado por la **resistencia** de la víctim
 
 Los 13 elementos se calculan de forma **independiente** (cada uno contra el 100 % del daño original) y después se **suman**. Si sumás los valores de ataque de tus 13 elementos y **no llegan a 100**, la diferencia se agrega aparte como daño sin tipo, que **no pasa por ninguna resistencia** — así que si a un mob solo le ponés `fire = 30` y nada más, el otro 70 % del golpe va a ignorar todas las resistencias elementales de la víctima. Tenelo en cuenta al balancear.
 
+**Tope de 100**: solo el golpe cuerpo a cuerpo de un jugador (`minecraft:player_attack`) puede sumar **más de 100** entre todos sus elementos. En cualquier otro daño (flechas, tridente lanzado, magia, golpes de mobs, archivos de la carpeta `damage_types`…) el perfil de ataque se baja a 100 si se pasa. Lo que aporta una **regla por damage type** tampoco pasa nunca de 100, ni siquiera en `player_attack`. Cómo se recorta: ver 7.5.
+
+La excepción es una entidad con **`"limit_break": true`** en su archivo de `entities`/`groups` (4.2): sus ataques no tienen tope, ni el total ni lo que aportan sus reglas. Por defecto está apagado y hay que activarlo explícitamente. Ej.: un mob jefe que pega `ender 1000` (el golpe hace x10 de daño, todo ender):
+
+```json
+{
+  "modifiers": [ { "attribute": "ender", "value": 1000 } ],
+  "limit_break": true
+}
+```
+
 **¿De dónde salen los valores de ataque y resistencia de cada golpe?** Del *perfil* del atacante y de la víctima. Por defecto es uno solo por entidad (sección 4), pero con las **reglas por damage type** (sección 7) una misma entidad puede tener un perfil distinto según *cómo* ataca o *qué* la golpea. El orden exacto está en la sección 9.
 
 ## 3. Sistemas de datos: cuál usa cada carpeta
@@ -118,6 +129,7 @@ Dos formas de nombrar a quién le aplica un archivo:
   - **`slots`** *(opcional, solo tiene efecto en `items`, se ignora en `entities`)*: lista con uno o más de `head`, `chest`, `legs`, `feet`, `main`, `off`. Si no lo ponés, el modificador aplica en cualquier slot donde esté puesto el ítem. Si lo ponés, **solo** aplica cuando el ítem está en ese slot específico.
 - **`damage_types`** *(opcional)*: reglas que cambian el perfil para ciertos damage types. Ver sección 7. Si no lo ponés, el mod funciona exactamente igual que siempre.
 - **`weapon_mode`** *(opcional, solo entidades, default `"weapon"`)*: cómo se combina el ataque del mob con el arma que tiene en la mano. Ver 4.5.
+- **`limit_break`** *(opcional, solo entidades, default `false`)*: con `true`, el ataque de la entidad puede pasar de 100 en cualquier damage type (sin el tope de 100 de la sección 2). En `items` se ignora y se avisa en el log.
 
 No hace falta listar los 13 elementos — el que no aparece en `modifiers` simplemente vale 0.
 
@@ -130,7 +142,7 @@ No hace falta listar los 13 elementos — el que no aparece en `modifiers` simpl
 
 ### 4.4 Prioridad: grupo vs. específico
 
-Si un ítem/entidad matchea tanto un `group` como su propio archivo en `items`/`entities`, se combinan: si ambos definen un modificador para el **mismo `attribute` + `operation`**, gana el específico (`items`/`entities`); el resto de los modificadores de ambos se conserva. Si dos archivos de **grupo** distintos apuntan al mismo id, sus modificadores se **suman** en la lista (no se pisan). Para las reglas de `damage_types` ver 7.6. Para `weapon_mode`, si ambos lo definen gana el específico.
+Si un ítem/entidad matchea tanto un `group` como su propio archivo en `items`/`entities`, se combinan: si ambos definen un modificador para el **mismo `attribute` + `operation`**, gana el específico (`items`/`entities`); el resto de los modificadores de ambos se conserva. Si dos archivos de **grupo** distintos apuntan al mismo id, sus modificadores se **suman** en la lista (no se pisan). Para las reglas de `damage_types` ver 7.6. Para `weapon_mode` y `limit_break`, si ambos lo definen gana el específico.
 
 ### 4.5 `weapon_mode`: cómo se combina el mob con el arma de la mano
 
@@ -138,7 +150,7 @@ Por defecto (`"weapon"`), si un mob tiene un perfil de ataque y además empuña 
 
 | `weapon_mode` | Sin arma en la mano | Con arma en la mano |
 |---|---|---|
-| `"add"` | Perfil del mob | Perfil del mob + arma (puede pasar de 100) |
+| `"add"` | Perfil del mob | Perfil del mob + arma (solo puede pasar de 100 en `player_attack`; ver el tope de 100 en la sección 2) |
 | `"share"` | Perfil del mob | Perfil del mob + arma, y si el total pasa de 100 se **reparte proporcionalmente** hasta 100 |
 | `"weapon"` (default) | Perfil del mob | **Solo el arma**: el ataque del mob se ignora |
 | `"mob"` | Perfil del mob | **Solo el mob**: el arma de la mano principal no aporta nada (ni sus elementos ni sus reglas por damage type) |
@@ -280,7 +292,7 @@ Ejemplo — un zombie con ataque `fire 100` que también hace el damage type `ot
 ```
 Con el golpe normal (`mob_attack`), el zombie sigue pegando `fire 100`. Con el grito, el 100 % del golpe es neutro: no es fuego y las resistencias de la víctima no cuentan.
 
-- `neutral` cuenta en el total como cualquier elemento: `fire 50` + `neutral 50` es mitad fuego y mitad neutro. Si el total pasa de 100, el golpe hace más daño, igual que con los elementos.
+- `neutral` cuenta en el total como cualquier elemento: `fire 50` + `neutral 50` es mitad fuego y mitad neutro. Si el total pasa de 100, se escala proporcionalmente a 100 (tope de 100, sección 2), salvo que el damage type sea `player_attack`.
 - Lo que falta para llegar a 100 ya es daño sin elemento (sección 2), así que `{"special": true}` sin `damage` da el mismo resultado. `neutral` lo deja explícito y aparece en el debug (`Neutro: <daño>`).
 - La excepción de `special` sigue valiendo: si el atacante, o un ítem que lleva equipado, tiene una regla con elementos de ataque para ese damage type, esa regla gana.
 
@@ -371,6 +383,21 @@ En `items` (o `groups` de ítems) las reglas cambian **solo lo que aporta ese í
 - `replace` en ítems: para ataque, se quitan **todos** los atributos de ataque que daba ese ítem y se ponen los de la regla; para resistencias, solo se reemplazan las que la regla nombra.
 - Una regla de ítem con elementos de **ataque** también le gana a un archivo `damage_types` con `special` (sección 6), mientras el ítem esté equipado en un slot donde la regla aplique. El ítem tiene que estar equipado **en el momento del daño**, salvo en los proyectiles de un jugador, que recuerdan el arma con la que se lanzaron (ver más abajo).
 
+#### Una sola regla de ítem por golpe (ataque)
+
+En **ataque** se usa la regla de **un solo ítem** por golpe, aunque haya varios equipados con regla para ese damage type (ej.: un tridente en cada mano). Se elige así:
+
+1. **El ítem del que salió el golpe**, si EWS lo puede saber: el arma guardada en el proyectil de un jugador (ver más abajo), o el ítem que la entidad está usando con clic derecho mantenido en el momento del daño. Si ese ítem no tiene regla para ese damage type, se sigue con el paso 2.
+2. Si no, por **jerarquía**: mano principal > mano secundaria > casco > pechera > pantalones > botas.
+
+Solo cuenta un ítem cuya regla tenga algún elemento de ataque que aplique en el slot donde está (`slots`). Los **demás ítems con regla** para ese damage type no aportan **nada de ataque** en ese golpe (ni sus `modifiers`, ni lo que les den otros mods); sus resistencias siguen contando. Los ítems **sin** regla para ese damage type suman sus `modifiers` normales como siempre.
+
+En **resistencia** no cambia nada: cada pieza de armadura aplica su propia regla.
+
+Con el modo debug, el ítem descartado aparece como `<ítem> (<slot>) [ignorado: se usa la regla de <slot>]`.
+
+**Cómo se recorta al tope de 100** (sección 2): las reglas tienen **prioridad**. Lo que aportan la regla de la entidad y la del ítem elegido se queda con sus valores (si entre las dos pasan de 100, se escalan a 100), y el resto (perfil base, otros ítems, pociones, otros mods) se escala para llenar solo lo que quede libre. Ej.: tridente lanzado con regla `fire 50` + `pierce 50`, y un casco con `ice 20` → `fire 50, pierce 50, ice 0`. Sin ninguna regla en juego, todo se escala proporcionalmente. En el debug aparece `tope 100 [reglas x…, resto x…]`.
+
 Ejemplo — un báculo de otro mod cuyos hechizos son ender, pero que a melee pega como impacto:
 
 `data/ews/items/otromod/baculo_arcano.json`:
@@ -444,7 +471,7 @@ Ejemplo — tridente que a melee pega perforante y lanzado hace fuego + perforan
 
 ### 7.6 Qué regla gana si hay varias
 
-Para un mismo daño, de cada entidad (y de cada ítem equipado) se aplica **como máximo una regla** de ataque y una de resistencia. Se elige así:
+Para un mismo daño, de cada entidad (y de cada ítem equipado) se aplica **como máximo una regla** de ataque y una de resistencia; en ataque, además, solo se usa la regla de un ítem (7.5, "Una sola regla de ítem por golpe"). Dentro de un mismo archivo se elige así:
 
 1. Una regla que nombra el **id exacto** del damage type gana sobre una que solo coincide por **tag**.
 2. A igual precisión, gana la del **archivo específico** (`entities`/`items`) sobre la del **grupo**.
@@ -616,9 +643,10 @@ Para cada golpe:
 2. Si la carpeta `damage_types` tiene ese damage type con `special: true` → se usa ese perfil fijo (ignora al atacante).
 3. Si hay atacante viviente (sin regla para ese damage type) → su perfil:
    1. Su regla para ese damage type, si la hay (sección 7.6). Si no, su perfil por defecto (`modifiers`).
-   2. Más el equipo, pociones y modificadores de otros mods (salvo `keep_bonuses: false`), donde cada ítem equipado con una regla para ese damage type aporta los valores de su regla en vez de los normales.
+   2. Más el equipo, pociones y modificadores de otros mods (salvo `keep_bonuses: false`). Si hay ítems con regla para ese damage type, se usa la de uno solo (el del que salió el golpe o, si no se sabe, mano principal > mano secundaria > armadura de arriba a abajo; 7.5), que aporta los valores de su regla en vez de los normales; los demás ítems con regla no aportan ataque.
    3. `weapon_mode` (4.5; el de la regla si lo tiene, si no el de la entidad): si el arma de la mano principal aporta elementos, con `weapon` se descarta el perfil del paso 3.1 y con `share` se reparte todo hasta 100 si se pasa. Con `mob` el arma de la mano principal no aporta nada.
-4. Si no hay atacante → perfil de la carpeta `damage_types` (no `special`). Si tampoco hay, EWS no toca el daño. (Con atacante, un archivo no `special` nunca se usa.)
+   4. Tope de 100 (sección 2): salvo en `player_attack`, si el total pasa de 100 se recorta dando prioridad a las reglas (7.5). Con `"limit_break": true` en la entidad no hay tope.
+4. Si no hay atacante → perfil de la carpeta `damage_types` (no `special`). Si tampoco hay, EWS no toca el daño. (Con atacante, un archivo no `special` nunca se usa.) Un archivo de `damage_types` que pase de 100 se escala a 100, salvo en `player_attack`.
 
 **Resistencias de la víctima**: siempre su perfil (regla de la entidad para ese damage type o, si no, el default) + su equipo (con las reglas de cada pieza).
 
@@ -694,6 +722,7 @@ Cada HUD tiene su propia sección, así que se configuran por separado: `[hud.re
 - No hace falta declarar los 13 elementos en cada archivo — lo que no aparece vale 0.
 - `slots` y las operaciones porcentuales (`multiply_base`/`multiply_total`) **solo tienen efecto en ítems**; en `entities` (incluidas sus reglas) se ignoran: los mobs solo usan `addition`.
 - **Un mob con arma pega el doble de lo esperado**: su perfil y el del arma se están sumando (`weapon_mode: "add"`). Quitá ese campo (el default es `"weapon"`) o usá `"share"` (4.5).
+- **Un golpe que no es `player_attack` no pasa de 100** aunque sumes más entre el mob, el arma y la armadura: es el tope de 100 (sección 2). Usá `"slots": ["main"]` en los `modifiers` de ataque de un arma si querés que solo cuenten en la mano principal. Si un mob tiene que pegar más de 100 a propósito, poné `"limit_break": true` en su archivo (sección 2).
 - **Si la suma de ataque de una regla no llega a 100**, el resto del golpe es daño sin tipo (sección 2), igual que en el perfil por defecto.
 - **La regla no se aplica**: revisá con `debug_info = true` que el id en `types` sea exactamente el que muestra el chat (incluido el namespace del mod), y que la regla tenga atributos de la categoría correcta (ataque para cuando el mob pega, `_resist` para cuando recibe).
 - **Error al cargar**: si un JSON está mal escrito (ej. `"mode": "sumar"` o una regla sin `types`), esa parte no se carga y el error aparece en `logs/latest.log` (`Error loading <archivo>: …`). También avisa ahí si un `attribute` no existe (typo). Revisá el log siempre que algo no haga efecto.

@@ -52,9 +52,9 @@ public class AtributosDataLoader extends SimpleJsonResourceReloadListener {
                                     List<ReglaDamageType> reglasFinales = new ArrayList<>(anterior.damageTypes());
                                     reglasFinales.addAll(d.damageTypes());
 
-                                    // Si dos grupos definen weapon_mode para el mismo id, se queda el primero que se cargó
+                                    // Si dos grupos definen weapon_mode o limit_break para el mismo id, se queda el primero que se cargó
                                     AtributosDataType nuevo = new AtributosDataType(d.ids(), modificadoresFinales, reglasFinales,
-                                            anterior.weaponMode().or(d::weaponMode));
+                                            anterior.weaponMode().or(d::weaponMode), anterior.limitBreak().or(d::limitBreak));
 
                                     this.data.put(dataId, nuevo);
                                 } else {
@@ -88,6 +88,9 @@ public class AtributosDataLoader extends SimpleJsonResourceReloadListener {
         boolean esItems = "items".equals(ruta);
         if (esItems && data.weaponMode().isPresent()) {
             Ews.LOGGER.warn("{}: \"weapon_mode\" solo tiene efecto en entities/groups de entidades, en items se ignora", fileId);
+        }
+        if (esItems && data.limitBreak().isPresent()) {
+            Ews.LOGGER.warn("{}: \"limit_break\" solo tiene efecto en entities/groups de entidades, en items se ignora", fileId);
         }
         for (ReglaDamageType regla : data.damageTypes()) {
             if (esItems && regla.weaponMode().isPresent()) {

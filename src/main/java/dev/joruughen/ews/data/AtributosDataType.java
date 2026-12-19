@@ -15,7 +15,8 @@ public record AtributosDataType(
         List<ResourceLocation> ids,
         List<Modificador> modifiers,
         List<ReglaDamageType> damageTypes,
-        Optional<ModoArma> weaponMode
+        Optional<ModoArma> weaponMode,
+        Optional<Boolean> limitBreak
 ) {
     public static final Codec<AtributosDataType> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
@@ -24,7 +25,8 @@ public record AtributosDataType(
                             .forGetter(AtributosDataType::ids),
                     Modificador.CODEC.listOf().optionalFieldOf("modifiers", List.of()).forGetter(AtributosDataType::modifiers),
                     ReglaDamageType.CODEC.listOf().optionalFieldOf("damage_types", List.of()).forGetter(AtributosDataType::damageTypes),
-                    ModoArma.CODEC.optionalFieldOf("weapon_mode").forGetter(AtributosDataType::weaponMode)
+                    ModoArma.CODEC.optionalFieldOf("weapon_mode").forGetter(AtributosDataType::weaponMode),
+                    Codec.BOOL.optionalFieldOf("limit_break").forGetter(AtributosDataType::limitBreak)
             ).apply(instance, AtributosDataType::new)
     );
 
@@ -51,7 +53,12 @@ public record AtributosDataType(
         reglas.addAll(grupo.damageTypes());
 
         return new AtributosDataType(List.of(), List.copyOf(combinados.values()), List.copyOf(reglas),
-                especifico.weaponMode().or(grupo::weaponMode));
+                especifico.weaponMode().or(grupo::weaponMode), especifico.limitBreak().or(grupo::limitBreak));
+    }
+
+    /** "limit_break": true en una entidad le permite pasar del tope de 100 de ataque. Por defecto false. */
+    public boolean rompeLimite() {
+        return limitBreak.orElse(false);
     }
 
     /** Resuelve grupo + específico (cualquiera puede ser null). Devuelve null si no hay ninguno. */

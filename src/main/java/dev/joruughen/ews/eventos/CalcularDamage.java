@@ -57,7 +57,7 @@ public class CalcularDamage {
         if (atacante != null && (!especial || PerfilElemental.tieneReglaAtaque(atacante, source, armaGuardada))) {
             ataque = PerfilElemental.ataque(atacante, source, armaGuardada);
         } else if (dataDamage != null) {
-            ataque = PerfilElemental.desdeDamageType(dataDamage, damagetype);
+            ataque = PerfilElemental.desdeDamageType(dataDamage, damagetype, source);
         } else {
             // Sin perfil (caída, cactus, mobs sin datos...): todo el golpe es neutral
             IconosDamagePacket.enviar(victima, source.getEntity(), List.of(

@@ -55,6 +55,17 @@ Then that slice of damage is affected by the victim's **resistance** to the same
 
 The 13 elements are calculated **independently** (each one against 100% of the original damage) and then **added together**. If the attack values of your 13 elements **add up to less than 100**, the difference is added separately as untyped damage, which **is not affected by any resistance** — so if you give a mob only `fire = 30`, the other 70% of the hit will ignore all of the victim's elemental resistances. Keep this in mind when balancing.
 
+**100 cap**: only a player's melee hit (`minecraft:player_attack`) can add up to **more than 100** across all its elements. In any other damage (arrows, thrown trident, magic, mob hits, files in the `damage_types` folder…) the attack profile is brought down to 100 if it goes over. What a **per-damage-type rule** contributes never goes over 100 either, not even in `player_attack`. How it's trimmed: see 7.5.
+
+The exception is an entity with **`"limit_break": true`** in its `entities`/`groups` file (4.2): its attacks have no cap, neither the total nor what its rules contribute. It's off by default and has to be turned on explicitly. E.g. a boss mob that hits for `ender 1000` (the hit deals x10 damage, all ender):
+
+```json
+{
+  "modifiers": [ { "attribute": "ender", "value": 1000 } ],
+  "limit_break": true
+}
+```
+
 **Where do the attack and resistance values of each hit come from?** From the attacker's and the victim's *profile*. By default each entity has a single profile (section 4), but with **per-damage-type rules** (section 7) the same entity can have a different profile depending on *how* it attacks or *what* hits it. The exact order is in section 9.
 
 ## 3. Data systems: which folder does what
@@ -118,6 +129,7 @@ Two ways to say who a file applies to:
   - **`slots`** *(optional, only has an effect in `items`, ignored in `entities`)*: list with one or more of `head`, `chest`, `legs`, `feet`, `main`, `off`. If omitted, the modifier applies in whatever slot the item is equipped in. If set, it **only** applies when the item is in that specific slot.
 - **`damage_types`** *(optional)*: rules that change the profile for certain damage types. See section 7. If you leave it out, the mod works exactly as always.
 - **`weapon_mode`** *(optional, entities only, default `"weapon"`)*: how the mob's attack combines with the weapon it holds. See 4.5.
+- **`limit_break`** *(optional, entities only, default `false`)*: with `true`, the entity's attack can go over 100 in any damage type (no 100 cap from section 2). Ignored in `items`, with a warning in the log.
 
 You don't need to list all 13 elements — anything not in `modifiers` is simply 0.
 
@@ -130,7 +142,7 @@ You don't need to list all 13 elements — anything not in `modifiers` is simply
 
 ### 4.4 Priority: group vs. specific
 
-If an item/entity matches both a `group` and its own file in `items`/`entities`, they are combined: if both define a modifier for the **same `attribute` + `operation`**, the specific one (`items`/`entities`) wins; the rest of both files' modifiers are kept. If two different **group** files target the same id, their modifiers are **added** to the list (they don't overwrite each other). For `damage_types` rules see 7.6. For `weapon_mode`, if both define it the specific one wins.
+If an item/entity matches both a `group` and its own file in `items`/`entities`, they are combined: if both define a modifier for the **same `attribute` + `operation`**, the specific one (`items`/`entities`) wins; the rest of both files' modifiers are kept. If two different **group** files target the same id, their modifiers are **added** to the list (they don't overwrite each other). For `damage_types` rules see 7.6. For `weapon_mode` and `limit_break`, if both define it the specific one wins.
 
 ### 4.5 `weapon_mode`: how a mob combines with the weapon in its hand
 
@@ -138,7 +150,7 @@ By default (`"weapon"`), if a mob has an attack profile and also holds a weapon 
 
 | `weapon_mode` | Nothing in hand | Weapon in hand |
 |---|---|---|
-| `"add"` | Mob's profile | Mob's profile + weapon (may exceed 100) |
+| `"add"` | Mob's profile | Mob's profile + weapon (can only exceed 100 in `player_attack`; see the 100 cap in section 2) |
 | `"share"` | Mob's profile | Mob's profile + weapon, and if the total exceeds 100 it's **scaled down proportionally** to 100 |
 | `"weapon"` (default) | Mob's profile | **Weapon only**: the mob's attack is ignored |
 | `"mob"` | Mob's profile | **Mob only**: the main-hand weapon contributes nothing (neither its elements nor its per-damage-type rules) |
@@ -280,7 +292,7 @@ Example — a zombie with a `fire 100` attack that also deals the `othermod:scre
 ```
 With its normal hit (`mob_attack`), the zombie still deals `fire 100`. With the scream, 100% of the hit is neutral: it isn't fire, and the victim's resistances don't count.
 
-- `neutral` counts toward the total like any element: `fire 50` + `neutral 50` is half fire, half neutral. If the total goes over 100, the hit deals more damage, same as with elements.
+- `neutral` counts toward the total like any element: `fire 50` + `neutral 50` is half fire, half neutral. If the total goes over 100, it's scaled down proportionally to 100 (100 cap, section 2), unless the damage type is `player_attack`.
 - Whatever is missing to reach 100 is already untyped damage (section 2), so `{"special": true}` with no `damage` gives the same result. `neutral` makes it explicit and shows up in debug (`Neutral: <damage>`).
 - The `special` exception still applies: if the attacker, or an item it has equipped, has a rule with attack elements for that damage type, that rule wins.
 
@@ -371,6 +383,21 @@ In `items` (or item `groups`) rules change **only what that item contributes**, 
 - `replace` on items: for attack, **all** attack attributes that item granted are removed and the rule's are used instead; for resistances, only the ones the rule names are replaced.
 - An item rule with **attack** elements also beats a `damage_types` file with `special` (section 6), as long as the item is equipped in a slot where the rule applies. The item must be equipped **at the moment of the damage**, except for a player's projectiles, which remember the weapon they were launched with (see below).
 
+#### Only one item rule per hit (attack)
+
+For **attack**, the rule of **a single item** is used per hit, even if several equipped items have a rule for that damage type (e.g. a trident in each hand). It's chosen like this:
+
+1. **The item the hit came from**, if EWS can tell: the weapon saved in a player's projectile (see below), or the item the entity is using with right click held at the moment of the damage. If that item has no rule for that damage type, go on to step 2.
+2. Otherwise, by **hierarchy**: main hand > off hand > helmet > chestplate > leggings > boots.
+
+Only an item whose rule has some attack element that applies in the slot it's in (`slots`) counts. The **other items with a rule** for that damage type contribute **no attack at all** on that hit (neither their `modifiers` nor what other mods give them); their resistances still count. Items **without** a rule for that damage type add their normal `modifiers` as always.
+
+**Resistance** doesn't change: each armor piece applies its own rule.
+
+In debug mode, the discarded item shows up as `<item> (<slot>) [ignorado: se usa la regla de <slot>]`.
+
+**How it's trimmed to the 100 cap** (section 2): rules take **priority**. What the entity's rule and the chosen item's rule contribute keeps its values (if together they go over 100, they're scaled to 100), and the rest (base profile, other items, potions, other mods) is scaled to fill only the space left. E.g.: thrown trident with a `fire 50` + `pierce 50` rule, and a helmet with `ice 20` → `fire 50, pierce 50, ice 0`. With no rule involved, everything is scaled proportionally. Debug shows `tope 100 [reglas x…, resto x…]`.
+
 Example — a staff from another mod whose spells are ender, but whose melee hits are strike:
 
 `data/ews/items/othermod/arcane_staff.json`:
@@ -444,7 +471,7 @@ Example — a trident that deals pierce in melee and fire + pierce when thrown, 
 
 ### 7.6 Which rule wins if several match
 
-For a given hit, **at most one rule** for attack and one for resistance is applied from each entity (and from each equipped item). It is chosen like this:
+For a given hit, **at most one rule** for attack and one for resistance is applied from each entity (and from each equipped item); for attack, on top of that, only one item's rule is used (7.5, "Only one item rule per hit"). Within a single file it is chosen like this:
 
 1. A rule naming the **exact id** of the damage type beats one that only matches through a **tag**.
 2. With equal precision, the **specific file** (`entities`/`items`) beats the **group**.
@@ -616,9 +643,10 @@ For each hit:
 2. If the `damage_types` folder has that damage type with `special: true` → that fixed profile is used (the attacker is ignored).
 3. If there is a living attacker (with no rule for that damage type) → its profile:
    1. Its rule for that damage type, if any (section 7.6). Otherwise its default profile (`modifiers`).
-   2. Plus equipment, potion effects and other mods' modifiers (unless `keep_bonuses: false`), where each equipped item with a rule for that damage type contributes its rule's values instead of its normal ones.
+   2. Plus equipment, potion effects and other mods' modifiers (unless `keep_bonuses: false`). If there are items with a rule for that damage type, only one is used (the one the hit came from or, if unknown, main hand > off hand > armor from top to bottom; 7.5), which contributes its rule's values instead of its normal ones; the other items with a rule contribute no attack.
    3. `weapon_mode` (4.5; the rule's if it has one, otherwise the entity's): if the main-hand weapon grants elements, `weapon` discards the profile from step 3.1 and `share` scales everything down to 100 if it goes over. With `mob` the main-hand weapon contributes nothing.
-4. If there is no attacker → profile from the `damage_types` folder (non-`special`). If there's none either, EWS leaves the damage alone. (With an attacker, a non-`special` file is never used.)
+   4. 100 cap (section 2): except in `player_attack`, if the total goes over 100 it's trimmed giving priority to the rules (7.5). With `"limit_break": true` on the entity there's no cap.
+4. If there is no attacker → profile from the `damage_types` folder (non-`special`). If there's none either, EWS leaves the damage alone. (With an attacker, a non-`special` file is never used.) A `damage_types` file that goes over 100 is scaled to 100, except in `player_attack`.
 
 **Victim's resistances**: always its profile (the entity's rule for that damage type or, if none, the default) + its equipment (with each piece's rules).
 
@@ -694,6 +722,7 @@ Each HUD has its own section, so they're configured separately: `[hud.recibido]`
 - You don't need to declare all 13 elements in each file — anything missing is 0.
 - `slots` and the percentage operations (`multiply_base`/`multiply_total`) **only have an effect on items**; in `entities` (including their rules) they are ignored: mobs only use `addition`.
 - **A mob holding a weapon hits twice as hard as expected**: its profile and the weapon's are being added (`weapon_mode: "add"`). Remove that field (the default is `"weapon"`) or use `"share"` (4.5).
+- **A hit that isn't `player_attack` doesn't go over 100** even if the mob, weapon and armor add up to more: that's the 100 cap (section 2). Use `"slots": ["main"]` on a weapon's attack `modifiers` if you want them to count only in the main hand. If a mob is meant to hit for more than 100, put `"limit_break": true` in its file (section 2).
 - **If a rule's attack values add up to less than 100**, the rest of the hit is untyped damage (section 2), same as with the default profile.
 - **The rule isn't applied**: with `debug_info = true`, check that the id in `types` is exactly what the chat shows (including the mod's namespace), and that the rule has attributes of the right category (attack for when the mob hits, `_resist` for when it gets hit).
 - **Loading error**: if a JSON is malformed (e.g. `"mode": "sum"` or a rule without `types`), that part is not loaded and the error shows up in `logs/latest.log` (`Error loading <file>: …`). It also warns there if an `attribute` doesn't exist (typo). Always check the log when something has no effect.
